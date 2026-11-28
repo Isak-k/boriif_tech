@@ -5,14 +5,12 @@ class AppBarWidget extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final VoidCallback? onNotificationPressed;
   final VoidCallback? onProfilePressed;
-  final VoidCallback? onLanguagePressed;
 
   const AppBarWidget({
     super.key,
     required this.title,
     this.onNotificationPressed,
     this.onProfilePressed,
-    this.onLanguagePressed,
   });
 
   @override
@@ -43,11 +41,6 @@ class AppBarWidget extends StatelessWidget implements PreferredSizeWidget {
         ],
       ),
       actions: [
-        IconButton(
-          icon: const Icon(Icons.language),
-          onPressed: onLanguagePressed,
-          tooltip: 'Language',
-        ),
         IconButton(
           icon: const Icon(Icons.notifications_none),
           onPressed: onNotificationPressed,

@@ -62,8 +62,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: Column(
                     children: [
                       Container(
-                        width: 84,
-                        height: 84,
+                        width: 58.8,
+                        height: 58.8,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: Colors.white,
@@ -143,16 +143,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      _buildLanguageTile(context, lang),
-                      _buildSwitchSettingsTile(
-                        context,
-                        icon: Icons.dark_mode,
-                        title: AppStrings.get('profile', 'darkMode', lang),
-                        value: settings.isDarkMode,
-                        onChanged: (value) {
-                          settings.setDarkMode(value);
-                        },
-                      ),
                       _buildSwitchSettingsTile(
                         context,
                         icon: Icons.notifications,
@@ -197,20 +187,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const SizedBox(height: 12),
                       _buildSettingsTile(
                         context,
-                        icon: Icons.star,
-                        title: AppStrings.get('profile', 'rateUs', lang),
-                        onTap: () async {
-                          try {
-                            await AppStoreService.openPlayStore();
-                          } catch (e) {
-                            if (context.mounted) {
-                              _showErrorSnackbar(context, 'Could not open Play Store');
-                            }
-                          }
-                        },
-                      ),
-                      _buildSettingsTile(
-                        context,
                         icon: Icons.share,
                         title: AppStrings.get('profile', 'shareWithFriends', lang),
                         onTap: () async {
@@ -219,20 +195,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           } catch (e) {
                             if (context.mounted) {
                               _showErrorSnackbar(context, 'Could not share app');
-                            }
-                          }
-                        },
-                      ),
-                      _buildSettingsTile(
-                        context,
-                        icon: Icons.apps,
-                        title: AppStrings.get('profile', 'moreApps', lang),
-                        onTap: () async {
-                          try {
-                            await AppStoreService.openMoreApps();
-                          } catch (e) {
-                            if (context.mounted) {
-                              _showErrorSnackbar(context, 'Could not open app page');
                             }
                           }
                         },
@@ -304,25 +266,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildLanguageTile(BuildContext context, String currentLang) {
-    return ListTile(
-      leading: const Icon(Icons.language, color: AppColors.cyan),
-      title: Text(
-        AppStrings.get('profile', 'language', currentLang),
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-      subtitle: Text(
-        SettingsProvider.getLanguageName(currentLang),
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-      trailing: const Icon(Icons.arrow_forward_ios,
-          size: 16, color: AppColors.textSecondary),
-      onTap: () {
-        _showLanguageDialog(context);
-      },
-    );
-  }
-
   Widget _buildSettingsTile(
     BuildContext context, {
     required IconData icon,
@@ -356,38 +299,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         value: value,
         onChanged: onChanged,
         activeThumbColor: AppColors.cyan,
-      ),
-    );
-  }
-
-  void _showLanguageDialog(BuildContext context) {
-    final settings = context.read<SettingsProvider>();
-    final currentLang = settings.language;
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: Text(
-          AppStrings.get('profile', 'language', currentLang),
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: SettingsProvider.getAvailableLanguages()
-              .map((lang) => RadioListTile<String>(
-                    title: Text(lang['name'] ?? ''),
-                    value: lang['code'] ?? '',
-                    groupValue: currentLang,
-                    onChanged: (value) {
-                      if (value != null) {
-                        settings.setLanguage(value);
-                        Navigator.pop(context);
-                      }
-                    },
-                  ))
-              .toList(),
-        ),
       ),
     );
   }

@@ -82,56 +82,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return result;
   }
 
-  void _showLanguageDialog(BuildContext context) {
-    final settings = context.read<SettingsProvider>();
-    final currentLang = settings.language;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF131A29),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: const [
-            Icon(Icons.language, color: AppColors.cyan),
-            SizedBox(width: 10),
-            Text('Language / Afaan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: SettingsProvider.getAvailableLanguages().map((lang) {
-            final isSelected = currentLang == lang['code'];
-            return Container(
-              margin: const EdgeInsets.symmetric(vertical: 4),
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.cyan.withValues(alpha: 0.15) : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: isSelected ? AppColors.cyan : Colors.white12,
-                ),
-              ),
-              child: ListTile(
-                title: Text(
-                  lang['name'] ?? '',
-                  style: TextStyle(
-                    color: isSelected ? AppColors.cyan : Colors.white,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  ),
-                ),
-                trailing: isSelected ? const Icon(Icons.check_circle, color: AppColors.cyan) : null,
-                onTap: () {
-                  settings.setLanguage(lang['code']!);
-                  Navigator.pop(ctx);
-                },
-              ),
-            );
-          }).toList(),
-        ),
-      ),
-    );
-  }
-
   void _showNotificationsDialog(BuildContext context) {
     showModalBottomSheet(
       context: context,
@@ -251,7 +201,6 @@ class _HomeScreenState extends State<HomeScreen> {
           backgroundColor: Colors.transparent,
           appBar: AppBarWidget(
             title: AppStrings.get('home', 'recent', lang),
-            onLanguagePressed: () => _showLanguageDialog(context),
             onNotificationPressed: () => _showNotificationsDialog(context),
             onProfilePressed: () {
               Navigator.pushNamed(context, AppRouter.profile);
