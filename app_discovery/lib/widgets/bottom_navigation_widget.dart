@@ -25,7 +25,7 @@ class BottomNavigationWidget extends StatelessWidget {
           type: BottomNavigationBarType.fixed,
           items: [
             BottomNavigationBarItem(
-              icon: const Icon(Icons.access_time),
+              icon: const Icon(Icons.home_rounded),
               label: AppStrings.get('navigation', 'home', lang),
             ),
             BottomNavigationBarItem(
@@ -35,10 +35,6 @@ class BottomNavigationWidget extends StatelessWidget {
             BottomNavigationBarItem(
               icon: const Icon(Icons.favorite_border),
               label: AppStrings.get('navigation', 'favorites', lang),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.person),
-              label: AppStrings.get('navigation', 'profile', lang),
             ),
           ],
         );

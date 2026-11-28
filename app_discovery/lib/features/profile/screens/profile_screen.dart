@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../widgets/app_bar_widget.dart';
-import '../../../widgets/bottom_navigation_widget.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/localization/app_strings.dart';
@@ -11,13 +10,8 @@ import '../../../services/cache_service.dart';
 import '../../../services/app_store_service.dart';
 
 class ProfileScreen extends StatefulWidget {
-  final bool showBottomNav;
-  final ValueChanged<int>? onTabSelect;
-
   const ProfileScreen({
     super.key,
-    this.showBottomNav = true,
-    this.onTabSelect,
   });
 
   @override
@@ -305,16 +299,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
-          bottomNavigationBar: widget.showBottomNav
-              ? BottomNavigationWidget(
-                  currentIndex: 3,
-                  onTap: (index) {
-                    if (widget.onTabSelect != null) {
-                      widget.onTabSelect!(index);
-                    }
-                  },
-                )
-              : null,
         );
       },
     );

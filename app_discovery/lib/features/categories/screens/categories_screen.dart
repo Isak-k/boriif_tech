@@ -46,11 +46,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           appBar: AppBarWidget(
             title: AppStrings.get('categories', 'categories', lang),
             onProfilePressed: () {
-              if (widget.onTabSelect != null) {
-                widget.onTabSelect!(3);
-              } else {
-                Navigator.pushNamed(context, AppRouter.profile);
-              }
+              Navigator.pushNamed(context, AppRouter.profile);
             },
           ),
           body: Consumer<CategoryProvider>(

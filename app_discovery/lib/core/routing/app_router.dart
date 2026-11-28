@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../features/home/screens/main_screen.dart';
 import '../../features/categories/screens/category_posts_screen.dart';
 import '../../features/post_details/screens/post_details_screen.dart';
+import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/privacy_policy_screen.dart';
 import '../../features/admin/screens/admin_login_screen.dart';
 import '../../features/admin/screens/admin_dashboard_screen.dart';
@@ -28,7 +29,7 @@ class AppRouter {
       case favorites:
         return MaterialPageRoute(builder: (_) => const MainScreen(initialIndex: 2));
       case profile:
-        return MaterialPageRoute(builder: (_) => const MainScreen(initialIndex: 3));
+        return MaterialPageRoute(builder: (_) => const ProfileScreen());
       case categoryPosts:
         final category = settings.arguments as Category?;
         if (category == null) {

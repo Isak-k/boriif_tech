@@ -35,11 +35,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           appBar: AppBarWidget(
             title: AppStrings.get('navigation', 'favorites', lang),
             onProfilePressed: () {
-              if (widget.onTabSelect != null) {
-                widget.onTabSelect!(3);
-              } else {
-                Navigator.pushNamed(context, AppRouter.profile);
-              }
+              Navigator.pushNamed(context, AppRouter.profile);
             },
           ),
           body: Consumer<PostProvider>(

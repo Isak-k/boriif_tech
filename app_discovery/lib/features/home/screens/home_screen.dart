@@ -254,11 +254,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onLanguagePressed: () => _showLanguageDialog(context),
             onNotificationPressed: () => _showNotificationsDialog(context),
             onProfilePressed: () {
-              if (widget.onTabSelect != null) {
-                widget.onTabSelect!(3);
-              } else {
-                Navigator.pushNamed(context, AppRouter.profile);
-              }
+              Navigator.pushNamed(context, AppRouter.profile);
             },
           ),
           body: Consumer2<PostProvider, CategoryProvider>(

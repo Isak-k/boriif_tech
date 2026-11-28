@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import '../../../widgets/bottom_navigation_widget.dart';
 import '../../categories/screens/categories_screen.dart';
 import '../../favorites/screens/favorites_screen.dart';
-import '../../profile/screens/profile_screen.dart';
 import 'home_screen.dart';
 
-/// Main container screen holding the 4 primary tabs via IndexedStack
+/// Main container screen holding the 3 primary tabs via IndexedStack
 class MainScreen extends StatefulWidget {
   final int initialIndex;
 
@@ -52,10 +51,6 @@ class _MainScreenState extends State<MainScreen> {
             onTabSelect: _onTabSelected,
           ),
           FavoritesScreen(
-            showBottomNav: false,
-            onTabSelect: _onTabSelected,
-          ),
-          ProfileScreen(
             showBottomNav: false,
             onTabSelect: _onTabSelected,
           ),
