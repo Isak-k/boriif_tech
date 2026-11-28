@@ -65,22 +65,34 @@ class PostProvider extends ChangeNotifier {
   }
 
   /// Listen to published posts in real time
+  ///
+  /// Sets [_isLoading] to true until the first snapshot arrives so the UI can
+  /// show a loading indicator instead of an empty "no posts" state while the
+  /// initial sync is in flight.
   void listenToPublishedPosts() {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
     try {
       _postService.streamPublishedPosts().listen(
         (posts) async {
           _posts = posts;
           await _updateFavoritesList();
           await _cleanupFavorites();
+          _isLoading = false;
+          _errorMessage = null;
           notifyListeners();
         },
         onError: (error) {
           _errorMessage = error.toString();
+          _isLoading = false;
           notifyListeners();
         },
       );
     } catch (e) {
       _errorMessage = e.toString();
+      _isLoading = false;
       notifyListeners();
     }
   }

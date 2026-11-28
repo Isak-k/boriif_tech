@@ -44,14 +44,16 @@ class _HomeScreenState extends State<HomeScreen> {
     _lastUnreadCount = _notificationProvider!.unreadCount;
     _notificationProvider!.addListener(_onNotificationsChanged);
 
-    // Initialize and fetch posts & categories when screen loads
+    // Initialize and fetch posts & categories when screen loads.
+    // Start the real-time post stream FIRST so the sync begins immediately,
+    // then initialize favorites in the background.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final postProvider = context.read<PostProvider>();
       final categoryProvider = context.read<CategoryProvider>();
 
-      await postProvider.init(); // Initialize favorites
       postProvider.listenToPublishedPosts(); // Start real-time listening & offline caching
       categoryProvider.fetchCategories(); // Fetch categories including 'All'
+      await postProvider.init(); // Initialize favorites (does not block the stream)
     });
   }
 
@@ -426,14 +428,24 @@ class _HomeScreenState extends State<HomeScreen> {
                               title: 'No Posts Found',
                               subtitle: _searchQuery.isNotEmpty
                                   ? 'No posts matching "$_searchQuery". Try searching by a different title or post code.'
-                                  : 'No posts available in this category yet.',
-                              actionLabel: 'Clear Filter',
+                                  : (_selectedCategoryId != 'all'
+                                      ? 'No posts available in this category yet.'
+                                      : 'Posts are still loading. Tap Refresh to try again.'),
+                              actionLabel:
+                                  (_searchQuery.isNotEmpty || _selectedCategoryId != 'all')
+                                      ? 'Clear Filter'
+                                      : 'Refresh',
                               onActionPressed: () {
-                                setState(() {
-                                  _searchController.clear();
-                                  _searchQuery = '';
-                                  _selectedCategoryId = 'all';
-                                });
+                                if (_searchQuery.isNotEmpty || _selectedCategoryId != 'all') {
+                                  setState(() {
+                                    _searchController.clear();
+                                    _searchQuery = '';
+                                    _selectedCategoryId = 'all';
+                                  });
+                                } else {
+                                  postProvider.fetchPublishedPosts();
+                                  categoryProvider.fetchCategories();
+                                }
                               },
                             ),
                           ),
