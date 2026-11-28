@@ -448,7 +448,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ],
             ),
             Text(
-              'Live metrics',
+              admin.analyticsRange == AnalyticsRange.all
+                  ? 'All time'
+                  : 'Last ${admin.analyticsRange.label.toLowerCase()}',
               style: TextStyle(
                 color: AppColors.textSecondary.withValues(alpha: 0.7),
                 fontSize: 12,
@@ -457,6 +459,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ],
         ),
         const SizedBox(height: 12),
+
+        // Analytics range selector (All / Day / Week / Month / Year)
+        _buildRangeSelector(admin),
+        const SizedBox(height: 14),
 
         // Analytics Metric Cards Grid
         _buildStatsGrid(context, admin),
@@ -583,6 +589,48 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildRangeSelector(AdminProvider admin) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: AnalyticsRange.values.map((range) {
+          final isSelected = admin.analyticsRange == range;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: GestureDetector(
+              onTap: () => admin.setAnalyticsRange(range),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? AppColors.cyan.withValues(alpha: 0.18)
+                      : const Color(0xFF0F1522),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isSelected
+                        ? AppColors.cyan
+                        : AppColors.border.withValues(alpha: 0.6),
+                    width: 1,
+                  ),
+                ),
+                child: Text(
+                  range.label,
+                  style: TextStyle(
+                    color: isSelected ? AppColors.cyan : AppColors.textSecondary,
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }

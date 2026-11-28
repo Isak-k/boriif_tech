@@ -6,6 +6,44 @@ import '../models/post_model.dart';
 import '../models/category_model.dart';
 import '../core/constants/admin_constants.dart';
 
+/// Time range used to filter the admin dashboard analytics.
+enum AnalyticsRange { all, day, week, month, year }
+
+extension AnalyticsRangeExt on AnalyticsRange {
+  /// Short label shown on the range selector.
+  String get label {
+    switch (this) {
+      case AnalyticsRange.all:
+        return 'All';
+      case AnalyticsRange.day:
+        return 'Day';
+      case AnalyticsRange.week:
+        return 'Week';
+      case AnalyticsRange.month:
+        return 'Month';
+      case AnalyticsRange.year:
+        return 'Year';
+    }
+  }
+
+  /// Start of the rolling window, or null for all-time.
+  DateTime? get since {
+    final now = DateTime.now();
+    switch (this) {
+      case AnalyticsRange.all:
+        return null;
+      case AnalyticsRange.day:
+        return now.subtract(const Duration(days: 1));
+      case AnalyticsRange.week:
+        return now.subtract(const Duration(days: 7));
+      case AnalyticsRange.month:
+        return now.subtract(const Duration(days: 30));
+      case AnalyticsRange.year:
+        return now.subtract(const Duration(days: 365));
+    }
+  }
+}
+
 /// Provider for admin-only operations
 class AdminProvider extends ChangeNotifier {
   final AdminService _adminService = AdminService();
@@ -25,6 +63,7 @@ class AdminProvider extends ChangeNotifier {
   List<Post> _allPosts = [];
   List<Category> _categories = [];
   List<Post> _recentPosts = [];
+  AnalyticsRange _analyticsRange = AnalyticsRange.all;
 
   // Getters
   bool get isLoading => _isLoading;
@@ -35,6 +74,7 @@ class AdminProvider extends ChangeNotifier {
   List<Post> get allPosts => _allPosts;
   List<Category> get categories => _categories;
   List<Post> get recentPosts => _recentPosts;
+  AnalyticsRange get analyticsRange => _analyticsRange;
 
   /// Set admin access explicitly
   void setAdminAccess(bool value) {
@@ -66,14 +106,16 @@ class AdminProvider extends ChangeNotifier {
     }
   }
 
-  /// Load dashboard statistics
+  /// Load dashboard statistics for the currently selected analytics range.
   Future<void> loadDashboardStats() async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      _dashboardStats = await _adminService.getDashboardStats();
+      _dashboardStats = await _adminService.getDashboardStats(
+        since: _analyticsRange.since,
+      );
       _isLoading = false;
       notifyListeners();
     } catch (e) {
@@ -81,6 +123,14 @@ class AdminProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  /// Change the analytics time range and reload the dashboard statistics.
+  Future<void> setAnalyticsRange(AnalyticsRange range) async {
+    if (_analyticsRange == range) return;
+    _analyticsRange = range;
+    notifyListeners();
+    await loadDashboardStats();
   }
 
   /// Fetch all posts (including drafts)

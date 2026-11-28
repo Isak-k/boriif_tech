@@ -44,14 +44,18 @@ class AdminService {
     }
   }
 
-  /// Get dashboard statistics
-  Future<Map<String, dynamic>> getDashboardStats() async {
+  /// Get dashboard statistics.
+  ///
+  /// When [since] is provided, only posts created on or after that moment are
+  /// counted (used by the dashboard analytics range filter). When null, all
+  /// posts are counted.
+  Future<Map<String, dynamic>> getDashboardStats({DateTime? since}) async {
     await hydrateFromDisk();
 
     try {
       final firestore = _firestore;
       if (firestore == null) {
-        return _calculateLocalStats();
+        return _calculateLocalStats(since: since);
       }
 
       QuerySnapshot<Map<String, dynamic>> allPostsSnapshot;
@@ -62,29 +66,32 @@ class AdminService {
         categoriesSnapshot = await firestore.collection(_categoriesCollection).get();
       } catch (e) {
         print('Notice fetching Firestore stats ($e), falling back to local disk stats.');
-        return _calculateLocalStats();
+        return _calculateLocalStats(since: since);
       }
+
+      // Build a merged post set (remote posts + any local-only posts), de-duped by id.
+      final merged = <Post>[];
+      for (final doc in allPostsSnapshot.docs) {
+        merged.add(Post.fromFirestore(doc));
+      }
+      for (final p in _localPosts) {
+        if (!merged.any((r) => r.id == p.id)) {
+          merged.add(p);
+        }
+      }
+
+      // Apply the analytics time-range filter on the post creation date.
+      final posts = since == null
+          ? merged
+          : merged.where((p) => !p.createdAt.isBefore(since)).toList();
 
       int totalViews = 0;
       int totalFavorites = 0;
       int publishedCount = 0;
-
-      final remotePosts = <Post>[];
-      for (final doc in allPostsSnapshot.docs) {
-        final post = Post.fromFirestore(doc);
-        remotePosts.add(post);
+      for (final post in posts) {
         totalViews += post.viewsCount;
         totalFavorites += post.likesCount;
         if (post.isPublished) publishedCount++;
-      }
-
-      // Merge local posts not present in remote
-      for (final p in _localPosts) {
-        if (!remotePosts.any((r) => r.id == p.id)) {
-          totalViews += p.viewsCount;
-          totalFavorites += p.likesCount;
-          if (p.isPublished) publishedCount++;
-        }
       }
 
       final totalCats = categoriesSnapshot.size > _localCategories.length
@@ -92,7 +99,7 @@ class AdminService {
           : _localCategories.length;
 
       return {
-        'totalPosts': allPostsSnapshot.size > _localPosts.length ? allPostsSnapshot.size : _localPosts.length,
+        'totalPosts': posts.length,
         'publishedPosts': publishedCount,
         'totalViews': totalViews,
         'totalFavorites': totalFavorites,
@@ -100,20 +107,24 @@ class AdminService {
       };
     } catch (e) {
       print('Notice getting dashboard stats: $e');
-      return _calculateLocalStats();
+      return _calculateLocalStats(since: since);
     }
   }
 
-  Map<String, dynamic> _calculateLocalStats() {
+  Map<String, dynamic> _calculateLocalStats({DateTime? since}) {
+    final posts = since == null
+        ? _localPosts
+        : _localPosts.where((p) => !p.createdAt.isBefore(since)).toList();
+
     int localViews = 0;
     int localLikes = 0;
-    for (final p in _localPosts) {
+    for (final p in posts) {
       localViews += p.viewsCount;
       localLikes += p.likesCount;
     }
     return {
-      'totalPosts': _localPosts.length,
-      'publishedPosts': _localPosts.where((p) => p.isPublished).length,
+      'totalPosts': posts.length,
+      'publishedPosts': posts.where((p) => p.isPublished).length,
       'totalViews': localViews,
       'totalFavorites': localLikes,
       'totalCategories': _localCategories.length,
