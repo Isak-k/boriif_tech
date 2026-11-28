@@ -64,7 +64,12 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  /// Sign in with email and password
+  /// Sign in with email and password.
+  ///
+  /// Strategy: try Firebase Auth first so the real stored password is always
+  /// validated. If Firebase Auth is unavailable (account disabled, provider
+  /// disabled in console, no network), fall back to the locally stored
+  /// credential for administrators.
   Future<bool> signInWithEmail(String email, String password) async {
     _isLoading = true;
     _errorMessage = null;
@@ -72,32 +77,6 @@ class AuthProvider extends ChangeNotifier {
 
     final isSuper = AdminConstants.isSuperAdmin(email);
     final isAdmin = AdminConstants.isAdminEmail(email);
-
-    // Verify Super Admin password explicitly
-    if (isSuper && !AdminConstants.verifySuperAdminPassword(password)) {
-      _errorMessage = 'Incorrect password for $email';
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
-
-    // Verify a regular administrator's password against the credential that was
-    // stored when the Super Administrator created the account.
-    if (isAdmin && !isSuper) {
-      if (!AdminConstants.hasAdminPassword(email)) {
-        _errorMessage =
-            'No password is set for $email. Ask the Super Administrator to reset this account.';
-        _isLoading = false;
-        notifyListeners();
-        return false;
-      }
-      if (!AdminConstants.verifyAdminPassword(email, password)) {
-        _errorMessage = 'Incorrect password for $email';
-        _isLoading = false;
-        notifyListeners();
-        return false;
-      }
-    }
 
     try {
       final user = await _authService.signInWithEmail(email, password);
@@ -112,31 +91,55 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      // If designated admin, establish active session even if Firebase provider is disabled in console
+      // Firebase Auth could not authenticate. For administrators, fall back
+      // to the locally stored credential so the admin console remains
+      // reachable even when Firebase Auth is unavailable.
       if (isAdmin) {
-        _isAdmin = true;
-        final uid = 'admin_${email.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_')}';
-        _currentAppUser = AppUser(
-          id: uid,
-          email: email,
-          isAdmin: true,
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-        );
+        final localOk = isSuper
+            ? AdminConstants.verifySuperAdminPassword(password)
+            : (AdminConstants.hasAdminPassword(email) &&
+                AdminConstants.verifyAdminPassword(email, password));
 
-        // Store signed admin in Firestore collections
-        _authService.storeSignedUser(uid, email);
+        if (localOk) {
+          return await _establishAdminSession(email);
+        }
 
-        _isLoading = false;
-        notifyListeners();
-        return true;
+        // No matching local credential. Give a clear message.
+        if (isSuper) {
+          _errorMessage = 'Incorrect password for $email';
+        } else if (!AdminConstants.hasAdminPassword(email)) {
+          _errorMessage =
+              'Incorrect password for $email. If this account was created before passwords were stored, sign in with the original Firebase password or ask the Super Administrator to reset it.';
+        } else {
+          _errorMessage = 'Incorrect password for $email';
+        }
+      } else {
+        _errorMessage = e.toString();
       }
 
-      _errorMessage = e.toString();
       _isLoading = false;
       notifyListeners();
       return false;
     }
+  }
+
+  /// Establish an active admin session without Firebase Auth (used as a
+  /// fallback when Firebase Auth is unavailable but the local credential
+  /// matched).
+  Future<bool> _establishAdminSession(String email) async {
+    _isAdmin = true;
+    final uid = 'admin_${email.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_')}';
+    _currentAppUser = AppUser(
+      id: uid,
+      email: email,
+      isAdmin: true,
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
+    await _authService.storeSignedUser(uid, email);
+    _isLoading = false;
+    notifyListeners();
+    return true;
   }
 
   /// Create a new user account (with admin role if email is pre-authorized)

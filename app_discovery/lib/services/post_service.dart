@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import '../models/post_model.dart';
@@ -90,58 +91,87 @@ class PostService {
     }
   }
 
-  /// Listen to published posts in real time
+  /// Listen to published posts in real time.
+  ///
+  /// Tries the `isPublished`-filtered query first. If that fails (missing
+  /// index, security rules, etc.), falls back to fetching all documents and
+  /// filtering in Dart — the same strategy used by [fetchPublishedPosts].
   Stream<List<Post>> streamPublishedPosts({int limit = 50}) {
     AdminService.hydrateFromDisk();
 
-    try {
-      final firestore = _firestore;
-      if (firestore == null) {
-        return Stream.fromFuture(OfflineCacheService.getCachedPosts()).map((cached) {
-          final list = cached.where((p) => p.isPublished).toList();
-          if (list.isNotEmpty) return list;
-          return AdminService.localPosts.where((p) => p.isPublished).toList();
-        });
-      }
+    final firestore = _firestore;
+    if (firestore == null) {
+      return Stream.fromFuture(OfflineCacheService.getCachedPosts()).map((cached) {
+        final list = cached.where((p) => p.isPublished).toList();
+        if (list.isNotEmpty) return list;
+        return AdminService.localPosts.where((p) => p.isPublished).toList();
+      });
+    }
 
-      return firestore
+    final controller = StreamController<List<Post>>();
+    StreamSubscription? subscription;
+
+    Future<void> emit(List<Post> remotePosts) async {
+      final combined = <Post>[...remotePosts];
+      for (final local in AdminService.localPosts) {
+        if (local.isPublished && !combined.any((p) => p.id == local.id)) {
+          combined.add(local);
+        }
+      }
+      final cached = await OfflineCacheService.getCachedPosts();
+      for (final c in cached) {
+        if (c.isPublished && !combined.any((p) => p.id == c.id)) {
+          combined.add(c);
+        }
+      }
+      combined.sort((a, b) =>
+          (b.publishedAt ?? b.createdAt).compareTo(a.publishedAt ?? a.createdAt));
+      await OfflineCacheService.savePosts(combined);
+      controller.add(combined);
+    }
+
+    void startWithoutWhere() {
+      subscription?.cancel();
+      subscription = firestore
           .collection(_postsCollection)
-          .where('isPublished', isEqualTo: true)
           .limit(limit)
           .snapshots()
-          .asyncMap((snapshot) async {
-            final remotePosts = snapshot.docs
-                .map((doc) => Post.fromFirestore(doc))
-                .toList();
-
-            final combined = <Post>[...remotePosts];
-            for (final local in AdminService.localPosts) {
-              if (local.isPublished && !combined.any((p) => p.id == local.id)) {
-                combined.add(local);
-              }
-            }
-
-            final cached = await OfflineCacheService.getCachedPosts();
-            for (final c in cached) {
-              if (c.isPublished && !combined.any((p) => p.id == c.id)) {
-                combined.add(c);
-              }
-            }
-
-            combined.sort((a, b) => (b.publishedAt ?? b.createdAt).compareTo(a.publishedAt ?? a.createdAt));
-            await OfflineCacheService.savePosts(combined);
-            return combined;
-          })
-          .handleError((error) async {
-            print('Notice streaming published posts: $error');
-            final cached = await OfflineCacheService.getCachedPosts();
-            if (cached.isNotEmpty) return cached.where((p) => p.isPublished).toList();
-            return AdminService.localPosts.where((p) => p.isPublished).toList();
-          });
-    } catch (e) {
-      print('Notice streaming published posts: $e');
-      return Stream.value(AdminService.localPosts.where((p) => p.isPublished).toList());
+          .listen(
+        (snapshot) async {
+          final remote = snapshot.docs
+              .map((doc) => Post.fromFirestore(doc))
+              .where((p) => p.isPublished)
+              .toList();
+          await emit(remote);
+        },
+        onError: (error) async {
+          print('Notice streaming published posts: $error');
+          final cached = await OfflineCacheService.getCachedPosts();
+          controller.add(cached.isNotEmpty
+              ? cached.where((p) => p.isPublished).toList()
+              : AdminService.localPosts.where((p) => p.isPublished).toList());
+        },
+      );
     }
+
+    subscription = firestore
+        .collection(_postsCollection)
+        .where('isPublished', isEqualTo: true)
+        .limit(limit)
+        .snapshots()
+        .listen(
+      (snapshot) async {
+        final remote = snapshot.docs.map((doc) => Post.fromFirestore(doc)).toList();
+        await emit(remote);
+      },
+      onError: (_) {
+        // Fall back to the unfiltered query if the where clause fails.
+        startWithoutWhere();
+      },
+    );
+
+    controller.onCancel = () => subscription?.cancel();
+    return controller.stream;
   }
 
   /// Fetch posts by category (supports 'all' for all categories)
