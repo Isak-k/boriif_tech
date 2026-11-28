@@ -10,6 +10,7 @@ import 'providers/post_provider.dart';
 import 'providers/category_provider.dart';
 import 'providers/admin_provider.dart';
 import 'providers/settings_provider.dart';
+import 'providers/notification_provider.dart';
 import 'core/constants/admin_constants.dart';
 import 'features/home/screens/main_screen.dart';
 import 'widgets/app_background.dart';
@@ -77,6 +78,17 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => PostProvider()),
         ChangeNotifierProvider(create: (_) => CategoryProvider()),
         ChangeNotifierProvider(create: (_) => AdminProvider()),
+        ChangeNotifierProxyProvider<PostProvider, NotificationProvider>(
+          create: (_) => NotificationProvider()..init(),
+          update: (_, postProvider, notificationProvider) {
+            final provider = notificationProvider ?? (NotificationProvider()..init());
+            provider.updatePosts(
+              postProvider.posts,
+              enabled: settingsProvider.pushNotificationsEnabled,
+            );
+            return provider;
+          },
+        ),
       ],
       child: Consumer<SettingsProvider>(
         builder: (context, settings, _) {

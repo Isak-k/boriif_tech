@@ -5,12 +5,14 @@ class AppBarWidget extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final VoidCallback? onNotificationPressed;
   final VoidCallback? onProfilePressed;
+  final int notificationCount;
 
   const AppBarWidget({
     super.key,
     required this.title,
     this.onNotificationPressed,
     this.onProfilePressed,
+    this.notificationCount = 0,
   });
 
   @override
@@ -42,7 +44,15 @@ class AppBarWidget extends StatelessWidget implements PreferredSizeWidget {
       ),
       actions: [
         IconButton(
-          icon: const Icon(Icons.notifications_none),
+          icon: Badge(
+            isLabelVisible: notificationCount > 0,
+            label: Text('$notificationCount'),
+            child: Icon(
+              notificationCount > 0
+                  ? Icons.notifications_active
+                  : Icons.notifications_none,
+            ),
+          ),
           onPressed: onNotificationPressed,
           tooltip: 'Notifications',
         ),

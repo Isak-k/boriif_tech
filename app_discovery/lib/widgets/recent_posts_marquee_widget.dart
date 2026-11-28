@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import '../core/theme/app_colors.dart';
 import '../models/post_model.dart';
 import '../core/routing/app_router.dart';
 import 'cached_app_image.dart';
 
-/// Horizontal widget displaying recent posts that moves horizontally in a
-/// continuous, seamless, infinite scrolling animation (marquee style).
-/// Movement runs continuously at native display refresh rate without visible jumps or blank space.
-/// Pauses when user touches/interacts and resumes automatically.
+/// Horizontal widget displaying recent posts that advances one card at a time.
+/// Every 3 seconds the list slides horizontally by exactly one card, then the
+/// next card takes its position, and so on. The list wraps seamlessly so it
+/// loops forever without visible jumps or blank space.
+/// Pauses while the user touches/interacts and resumes automatically.
 class RecentPostsMarqueeWidget extends StatefulWidget {
   final List<Post> posts;
 
@@ -22,58 +22,35 @@ class RecentPostsMarqueeWidget extends StatefulWidget {
   State<RecentPostsMarqueeWidget> createState() => _RecentPostsMarqueeWidgetState();
 }
 
-class _RecentPostsMarqueeWidgetState extends State<RecentPostsMarqueeWidget>
-    with SingleTickerProviderStateMixin {
+class _RecentPostsMarqueeWidgetState extends State<RecentPostsMarqueeWidget> {
   late final ScrollController _scrollController;
-  late final Ticker _ticker;
 
-  Duration _lastDuration = Duration.zero;
-  bool _isUserInteracting = false;
+  Timer? _stepTimer;
   Timer? _resumeTimer;
+  bool _isUserInteracting = false;
+  bool _isAnimating = false;
+  int _currentIndex = 0;
+  String _contentSignature = '';
 
-  static const double _cardWidth = 220.0;
-  static const double _cardMarginHorizontal = 6.0; // 6px on each side = 12px between cards
-  static const double _itemExtent = _cardWidth + (_cardMarginHorizontal * 2); // 232.0 px
-  static const double _scrollSpeedPixelsPerSecond = 34.0; // smooth consistent speed
+  // 30% larger than the previous 220 x 182 card layout.
+  static const double _cardWidth = 286.0; // 220 * 1.3
+  static const double _cardHeight = 237.0; // 182 * 1.3
+  static const double _imageHeight = 130.0; // 100 * 1.3
+  static const double _cardMarginHorizontal = 6.0; // 6px each side = 12px between cards
+  static const double _itemExtent = _cardWidth + (_cardMarginHorizontal * 2); // 298.0 px
+  static const Duration _stepInterval = Duration(seconds: 3);
+  static const Duration _stepDuration = Duration(milliseconds: 700);
+  static const int _repeats = 8;
 
   @override
   void initState() {
     super.initState();
     _scrollController = ScrollController();
-
-    _ticker = createTicker((elapsed) {
-      if (!mounted) return;
-      if (_lastDuration == Duration.zero) {
-        _lastDuration = elapsed;
-        return;
-      }
-
-      final deltaSeconds = (elapsed - _lastDuration).inMicroseconds / 1000000.0;
-      _lastDuration = elapsed;
-
-      // Do not auto-scroll if user is touching/interacting or posts are too few
-      if (_isUserInteracting || widget.posts.isEmpty) return;
-      if (!_scrollController.hasClients || !_scrollController.position.hasContentDimensions) return;
-
-      final recentCount = widget.posts.take(10).length;
-      if (recentCount == 0) return;
-
-      final singleLoopWidth = recentCount * _itemExtent;
-      final currentOffset = _scrollController.offset;
-      var nextOffset = currentOffset + (_scrollSpeedPixelsPerSecond * deltaSeconds);
-
-      // Seamless infinite wrapping: when offset exceeds one full cycle,
-      // subtract singleLoopWidth. Since items repeat identically, this transition is 100% invisible.
-      if (nextOffset >= singleLoopWidth && singleLoopWidth > 0) {
-        nextOffset -= singleLoopWidth;
-      }
-
-      _scrollController.jumpTo(nextOffset);
-    });
+    _contentSignature = _signatureOf(widget.posts);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && widget.posts.isNotEmpty) {
-        _ticker.start();
+        _startAutoStep();
       }
     });
   }
@@ -81,19 +58,85 @@ class _RecentPostsMarqueeWidgetState extends State<RecentPostsMarqueeWidget>
   @override
   void didUpdateWidget(covariant RecentPostsMarqueeWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.posts.isNotEmpty && !_ticker.isActive) {
-      _ticker.start();
-    } else if (widget.posts.isEmpty && _ticker.isActive) {
-      _ticker.stop();
+
+    if (widget.posts.isEmpty) {
+      _stepTimer?.cancel();
+      _stepTimer = null;
+      return;
+    }
+
+    final newSignature = _signatureOf(widget.posts);
+    if (newSignature != _contentSignature) {
+      // Content changed (new post added / removed): restart from the beginning.
+      _contentSignature = newSignature;
+      _currentIndex = 0;
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
+    }
+
+    if (_stepTimer == null || !_stepTimer!.isActive) {
+      _startAutoStep();
     }
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _stepTimer?.cancel();
     _resumeTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  String _signatureOf(List<Post> posts) =>
+      posts.take(10).map((p) => p.id).join(',');
+
+  void _startAutoStep() {
+    _stepTimer?.cancel();
+    _stepTimer = Timer.periodic(_stepInterval, (_) => _stepForward());
+  }
+
+  /// Advance the list horizontally by exactly one card.
+  Future<void> _stepForward() async {
+    if (!mounted || _isUserInteracting || _isAnimating) return;
+    if (!_scrollController.hasClients ||
+        !_scrollController.position.hasContentDimensions) {
+      return;
+    }
+
+    final recentCount = widget.posts.take(10).length;
+    if (recentCount <= 1) return;
+
+    _isAnimating = true;
+    _currentIndex += 1;
+    final targetOffset = _currentIndex * _itemExtent;
+
+    try {
+      await _scrollController.animateTo(
+        targetOffset,
+        duration: _stepDuration,
+        curve: Curves.easeInOut,
+      );
+    } catch (_) {
+      _isAnimating = false;
+      return;
+    }
+
+    if (!mounted) {
+      _isAnimating = false;
+      return;
+    }
+
+    // Seamless wrap: the repeated list is identical, so shifting back by one
+    // full cycle shows the exact same pixels — an invisible reset.
+    if (_currentIndex >= recentCount) {
+      _currentIndex -= recentCount;
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(_currentIndex * _itemExtent);
+      }
+    }
+
+    _isAnimating = false;
   }
 
   void _onUserInteractionStart() {
@@ -107,20 +150,20 @@ class _RecentPostsMarqueeWidgetState extends State<RecentPostsMarqueeWidget>
 
   void _onUserInteractionEnd() {
     _resumeTimer?.cancel();
-    _resumeTimer = Timer(const Duration(milliseconds: 1400), () {
-      if (mounted) {
-        // Normalize offset within the seamless loop window before resuming
-        if (_scrollController.hasClients && _scrollController.position.hasContentDimensions) {
-          final recentCount = widget.posts.take(10).length;
-          final singleLoopWidth = recentCount * _itemExtent;
-          if (singleLoopWidth > 0 && _scrollController.offset >= singleLoopWidth) {
-            _scrollController.jumpTo(_scrollController.offset % singleLoopWidth);
-          }
-        }
-        setState(() {
-          _isUserInteracting = false;
-        });
+    _resumeTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (!mounted) return;
+
+      // Re-sync the step index with where the user left the list.
+      final recentCount = widget.posts.take(10).length;
+      if (_scrollController.hasClients && recentCount > 0) {
+        final idx = (_scrollController.offset / _itemExtent).round();
+        _currentIndex = idx % recentCount;
+        _scrollController.jumpTo(_currentIndex * _itemExtent);
       }
+
+      setState(() {
+        _isUserInteracting = false;
+      });
     });
   }
 
@@ -131,17 +174,10 @@ class _RecentPostsMarqueeWidgetState extends State<RecentPostsMarqueeWidget>
     }
 
     final recentPosts = widget.posts.take(10).toList();
-    // Replicate list 8 times to provide an infinite continuous buffer
+    // Replicate the list to provide an endless buffer for seamless looping.
     final displayList = recentPosts.length > 1
         ? [
-            ...recentPosts,
-            ...recentPosts,
-            ...recentPosts,
-            ...recentPosts,
-            ...recentPosts,
-            ...recentPosts,
-            ...recentPosts,
-            ...recentPosts,
+            for (var i = 0; i < _repeats; i++) ...recentPosts,
           ]
         : recentPosts;
 
@@ -180,7 +216,7 @@ class _RecentPostsMarqueeWidgetState extends State<RecentPostsMarqueeWidget>
               ),
               const Spacer(),
               Text(
-                'Continuous Feed',
+                'New every 3s',
                 style: TextStyle(
                   color: AppColors.cyan.withValues(alpha: 0.7),
                   fontSize: 11,
@@ -191,9 +227,9 @@ class _RecentPostsMarqueeWidgetState extends State<RecentPostsMarqueeWidget>
           ),
         ),
 
-        // Continuous horizontal marquee with pause on interaction
+        // Stepped horizontal carousel with pause on interaction
         SizedBox(
-          height: 182,
+          height: _cardHeight,
           child: Listener(
             onPointerDown: (_) => _onUserInteractionStart(),
             onPointerUp: (_) => _onUserInteractionEnd(),
@@ -273,7 +309,7 @@ class _RecentPostsMarqueeWidgetState extends State<RecentPostsMarqueeWidget>
               Stack(
                 children: [
                   Container(
-                    height: 100,
+                    height: _imageHeight,
                     width: double.infinity,
                     decoration: const BoxDecoration(
                       borderRadius: BorderRadius.vertical(top: Radius.circular(11)),
@@ -281,7 +317,7 @@ class _RecentPostsMarqueeWidgetState extends State<RecentPostsMarqueeWidget>
                     child: CachedAppImage(
                       imageUrl: post.imageUrl,
                       width: double.infinity,
-                      height: 100,
+                      height: _imageHeight,
                       fit: BoxFit.cover,
                       borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
                       placeholderIcon: Icons.image_outlined,

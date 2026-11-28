@@ -13,6 +13,7 @@ import '../../../models/post_model.dart';
 import '../../../providers/post_provider.dart';
 import '../../../providers/category_provider.dart';
 import '../../../providers/settings_provider.dart';
+import '../../../providers/notification_provider.dart';
 
 class HomeScreen extends StatefulWidget {
   final bool showBottomNav;
@@ -33,9 +34,16 @@ class _HomeScreenState extends State<HomeScreen> {
   String _searchQuery = '';
   String _selectedCategoryId = 'all';
 
+  NotificationProvider? _notificationProvider;
+  int _lastUnreadCount = 0;
+
   @override
   void initState() {
     super.initState();
+    _notificationProvider = context.read<NotificationProvider>();
+    _lastUnreadCount = _notificationProvider!.unreadCount;
+    _notificationProvider!.addListener(_onNotificationsChanged);
+
     // Initialize and fetch posts & categories when screen loads
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final postProvider = context.read<PostProvider>();
@@ -49,8 +57,48 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _notificationProvider?.removeListener(_onNotificationsChanged);
     _searchController.dispose();
     super.dispose();
+  }
+
+  /// Surfaces an in-app alert whenever a newly published post arrives.
+  void _onNotificationsChanged() {
+    final provider = _notificationProvider;
+    if (provider == null || !mounted) return;
+
+    final count = provider.unreadCount;
+    if (count > _lastUnreadCount && provider.notifications.isNotEmpty) {
+      final latest = provider.notifications.first;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF182236),
+          behavior: SnackBarBehavior.floating,
+          content: Row(
+            children: [
+              const Icon(Icons.notifications_active, color: AppColors.cyan, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'New post: ${latest.postTitle}',
+                  style: const TextStyle(color: Colors.white),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          action: SnackBarAction(
+            label: 'View',
+            textColor: AppColors.cyan,
+            onPressed: () {
+              if (mounted) _showNotificationsDialog(context);
+            },
+          ),
+        ),
+      );
+    }
+    _lastUnreadCount = count;
   }
 
   List<Post> _filterPosts(List<Post> allPosts, CategoryProvider categoryProvider) {
@@ -83,6 +131,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showNotificationsDialog(BuildContext context) {
+    final notifier = context.read<NotificationProvider>();
+    // Snapshot the list, then mark everything read as the panel opens.
+    final items = List<AppNotification>.from(notifier.notifications);
+    notifier.markAllRead();
+
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF111726),
@@ -90,7 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -108,34 +161,86 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white70),
-                  onPressed: () => Navigator.pop(ctx),
-                ),
+                if (items.isNotEmpty)
+                  TextButton(
+                    onPressed: () {
+                      notifier.clearAll();
+                      Navigator.pop(ctx);
+                    },
+                    child: const Text('Clear', style: TextStyle(color: AppColors.cyan)),
+                  ),
               ],
             ),
             const Divider(color: Colors.white12),
             const SizedBox(height: 8),
-            _buildNotificationItem(
-              icon: Icons.offline_pin,
-              iconColor: AppColors.cyan,
-              title: 'Offline Sync Active',
-              message: 'All published posts & categories are automatically saved to your device for offline reading.',
-              time: 'Active',
-            ),
-            const SizedBox(height: 12),
-            _buildNotificationItem(
-              icon: Icons.cloud_done,
-              iconColor: Colors.green,
-              title: 'Cloud Database Ready',
-              message: 'Connected to Boriif Tech services. New content is synchronized in real time.',
-              time: 'Online',
-            ),
-            const SizedBox(height: 16),
+            if (items.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 28),
+                child: Center(
+                  child: Column(
+                    children: [
+                      Icon(Icons.notifications_off_outlined, color: Colors.white38, size: 44),
+                      SizedBox(height: 12),
+                      Text(
+                        'No notifications yet',
+                        style: TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.bold),
+                      ),
+                      SizedBox(height: 6),
+                      Text(
+                        'New posts published will appear here.',
+                        style: TextStyle(color: Colors.white38, fontSize: 12),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: items.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (_, index) {
+                    final n = items[index];
+                    return _buildNotificationItem(
+                      icon: Icons.new_releases,
+                      iconColor: AppColors.cyan,
+                      title: 'New post published',
+                      message: n.postTitle,
+                      time: _formatRelativeTime(n.timestamp),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        final post = context
+                            .read<PostProvider>()
+                            .posts
+                            .where((p) => p.id == n.postId)
+                            .firstOrNull;
+                        if (post != null) {
+                          Navigator.pushNamed(
+                            context,
+                            AppRouter.postDetails,
+                            arguments: post,
+                          );
+                        }
+                      },
+                    );
+                  },
+                ),
+              ),
+            const SizedBox(height: 8),
           ],
         ),
       ),
     );
+  }
+
+  String _formatRelativeTime(DateTime time) {
+    final diff = DateTime.now().difference(time);
+    if (diff.inSeconds < 60) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
   }
 
   Widget _buildNotificationItem({
@@ -144,49 +249,53 @@ class _HomeScreenState extends State<HomeScreen> {
     required String title,
     required String message,
     required String time,
+    VoidCallback? onTap,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF182236),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white10),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: iconColor.withValues(alpha: 0.2),
-            child: Icon(icon, color: iconColor, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14),
-                    ),
-                    Text(
-                      time,
-                      style: const TextStyle(color: Colors.white54, fontSize: 11),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  message,
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-              ],
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF182236),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.white10),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: iconColor.withValues(alpha: 0.2),
+              child: Icon(icon, color: iconColor, size: 20),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14),
+                      ),
+                      Text(
+                        time,
+                        style: const TextStyle(color: Colors.white54, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    message,
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -202,6 +311,8 @@ class _HomeScreenState extends State<HomeScreen> {
           appBar: AppBarWidget(
             title: AppStrings.get('home', 'recent', lang),
             onNotificationPressed: () => _showNotificationsDialog(context),
+            notificationCount:
+                context.select((NotificationProvider n) => n.unreadCount),
             onProfilePressed: () {
               Navigator.pushNamed(context, AppRouter.profile);
             },

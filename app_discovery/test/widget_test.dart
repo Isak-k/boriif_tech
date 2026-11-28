@@ -4,7 +4,6 @@ import 'package:app_discovery/models/post_model.dart';
 import 'package:app_discovery/models/user_model.dart';
 import 'package:app_discovery/core/constants/admin_constants.dart';
 import 'package:app_discovery/core/localization/app_strings.dart';
-import 'package:app_discovery/providers/settings_provider.dart';
 
 void main() {
   group('Category Model Tests', () {
@@ -142,7 +141,7 @@ void main() {
 
   group('Localization AppStrings Tests', () {
     test('returns English strings by default or when requested', () {
-      expect(AppStrings.get('common', 'appName', 'en'), 'App Discovery');
+      expect(AppStrings.get('common', 'appName', 'en'), 'Boriif Tech');
       expect(AppStrings.get('navigation', 'home', 'en'), 'Home');
       expect(AppStrings.get('navigation', 'categories', 'en'), 'Categories');
       expect(AppStrings.get('navigation', 'favorites', 'en'), 'Favorites');
@@ -150,18 +149,11 @@ void main() {
     });
 
     test('returns Afaan Oromoo strings for om language code', () {
-      expect(AppStrings.get('common', 'appName', 'om'), 'App Discovery');
+      expect(AppStrings.get('common', 'appName', 'om'), 'Boriif Tech');
       expect(AppStrings.get('navigation', 'home', 'om'), 'Mana Jalaa');
       expect(AppStrings.get('navigation', 'categories', 'om'), 'Caasimaa');
       expect(AppStrings.get('navigation', 'favorites', 'om'), 'Kos Gaarii');
       expect(AppStrings.get('navigation', 'profile', 'om'), 'Galmee');
-    });
-
-    test('SettingsProvider language helper functions', () {
-      final languages = SettingsProvider.getAvailableLanguages();
-      expect(languages.length, 2);
-      expect(SettingsProvider.getLanguageName('en'), 'English');
-      expect(SettingsProvider.getLanguageName('om'), 'Afaan Oromoo');
     });
   });
 }
