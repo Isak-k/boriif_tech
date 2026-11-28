@@ -101,6 +101,24 @@ class AuthProvider extends ChangeNotifier {
                 AdminConstants.verifyAdminPassword(email, password));
 
         if (localOk) {
+          // Email/Password auth is enabled: make sure a real Firebase Auth
+          // account exists for this administrator so future sign-ins validate
+          // against Firebase. We only ever provision with a password that
+          // already matched the stored credential — never an arbitrary one.
+          try {
+            final created = await _authService.createUser(email, password);
+            if (created != null) {
+              _currentUser = created;
+              _isAdmin = true;
+              await _loadUserData(created.uid);
+              _isLoading = false;
+              notifyListeners();
+              return true;
+            }
+          } catch (_) {
+            // Account already exists (password divergence) or provider issue;
+            // fall back to the local admin session below.
+          }
           return await _establishAdminSession(email);
         }
 
