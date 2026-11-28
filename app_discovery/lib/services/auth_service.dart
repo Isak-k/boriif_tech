@@ -166,6 +166,22 @@ class AuthService {
     }
   }
 
+  /// Send a Firebase Auth password-reset email.
+  Future<void> sendPasswordResetEmail(String email) async {
+    final auth = _auth;
+    if (auth == null) {
+      throw Exception('Authentication service is currently unavailable.');
+    }
+
+    try {
+      await auth.sendPasswordResetEmail(email: email.trim());
+      print('✓ Password reset email requested for: $email');
+    } on FirebaseAuthException catch (e) {
+      print('✗ Password reset error: ${e.code} - ${e.message}');
+      rethrow;
+    }
+  }
+
   /// Update password for the current authenticated user
   Future<void> updatePassword(String newPassword) async {
     try {

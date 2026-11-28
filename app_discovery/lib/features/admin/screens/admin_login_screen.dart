@@ -244,6 +244,57 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                                     ),
                             ),
                           ),
+                          const SizedBox(height: 8),
+
+                          // Password recovery: sends a Firebase reset email
+                          Align(
+                            alignment: Alignment.center,
+                            child: TextButton(
+                              onPressed: authProvider.isLoading
+                                  ? null
+                                  : () async {
+                                      final email = _emailController.text.trim();
+                                      if (email.isEmpty) {
+                                        SnackbarHelper.showError(
+                                          context,
+                                          'Enter your admin email first',
+                                        );
+                                        return;
+                                      }
+                                      if (!AdminConstants.isAdminEmail(email)) {
+                                        SnackbarHelper.showError(
+                                          context,
+                                          'Access denied: Only pre-authorized administrators can reset access.',
+                                        );
+                                        return;
+                                      }
+
+                                      final sent =
+                                          await authProvider.sendPasswordReset(email);
+                                      if (!mounted) return;
+                                      if (sent) {
+                                        SnackbarHelper.showSuccess(
+                                          context,
+                                          'Password reset link sent to $email. Check your inbox (and spam).',
+                                        );
+                                      } else {
+                                        SnackbarHelper.showError(
+                                          context,
+                                          authProvider.errorMessage ??
+                                              'Could not send reset email.',
+                                        );
+                                      }
+                                    },
+                              child: const Text(
+                                'Forgot password?',
+                                style: TextStyle(
+                                  color: AppColors.cyan,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),

@@ -106,7 +106,8 @@ class AuthProvider extends ChangeNotifier {
 
         // No matching local credential. Give a clear message.
         if (isSuper) {
-          _errorMessage = 'Incorrect password for $email';
+          _errorMessage =
+              'Incorrect password for $email. Tap "Forgot password?" to reset it by email, or clear the app data to restore the default password.';
         } else if (!AdminConstants.hasAdminPassword(email)) {
           _errorMessage =
               'Incorrect password for $email. If this account was created before passwords were stored, sign in with the original Firebase password or ask the Super Administrator to reset it.';
@@ -178,6 +179,34 @@ class AuthProvider extends ChangeNotifier {
       }
 
       _errorMessage = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Send a password-reset email for an administrator account.
+  ///
+  /// This is the self-service recovery path: it lets an administrator who has
+  /// forgotten their password reset the authoritative Firebase Auth credential.
+  Future<bool> sendPasswordReset(String email) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _authService.sendPasswordResetEmail(email);
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      final msg = e.toString();
+      if (msg.contains('user-not-found')) {
+        _errorMessage =
+            'No Firebase account exists for $email. Use the default password or clear app data to reset locally.';
+      } else {
+        _errorMessage = msg;
+      }
       _isLoading = false;
       notifyListeners();
       return false;
