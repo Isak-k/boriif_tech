@@ -81,6 +81,24 @@ class AuthProvider extends ChangeNotifier {
       return false;
     }
 
+    // Verify a regular administrator's password against the credential that was
+    // stored when the Super Administrator created the account.
+    if (isAdmin && !isSuper) {
+      if (!AdminConstants.hasAdminPassword(email)) {
+        _errorMessage =
+            'No password is set for $email. Ask the Super Administrator to reset this account.';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+      if (!AdminConstants.verifyAdminPassword(email, password)) {
+        _errorMessage = 'Incorrect password for $email';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+    }
+
     try {
       final user = await _authService.signInWithEmail(email, password);
       _currentUser = user;

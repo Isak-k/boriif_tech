@@ -52,11 +52,15 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
       // 1. Add to AdminConstants and persist
       await AdminConstants.addAdmin(newEmail, requestedBy: currentEmail);
 
-      // 2. Provision in Firestore
+      // 2. Persist the password so it can be validated at login
+      await AdminConstants.setAdminPassword(newEmail, newPassword);
+
+      // 3. Provision in Firestore
       final uid = 'admin_${newEmail.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_')}';
       await _authService.storeSignedUser(uid, newEmail);
 
-      // 3. Attempt creation in Firebase Auth
+      // 4. Attempt creation in Firebase Auth (account credential is stored
+      //    locally regardless, so login still validates the password).
       try {
         await _authService.createUser(newEmail, newPassword);
       } catch (e) {

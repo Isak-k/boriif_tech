@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app_discovery/models/category_model.dart';
 import 'package:app_discovery/models/post_model.dart';
 import 'package:app_discovery/models/user_model.dart';
@@ -6,6 +7,8 @@ import 'package:app_discovery/core/constants/admin_constants.dart';
 import 'package:app_discovery/core/localization/app_strings.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('Category Model Tests', () {
     test('creates Category model and converts to Map', () {
       final now = DateTime.now();
@@ -154,6 +157,59 @@ void main() {
       expect(AppStrings.get('navigation', 'categories', 'om'), 'Caasimaa');
       expect(AppStrings.get('navigation', 'favorites', 'om'), 'Kos Gaarii');
       expect(AppStrings.get('navigation', 'profile', 'om'), 'Galmee');
+    });
+  });
+
+  group('Admin Password Credential Tests', () {
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      await AdminConstants.loadPersistedAdmins();
+    });
+
+    test('stores and verifies a newly created admin password', () async {
+      const email = 'newadmin@example.com';
+      const password = 'S3cret!pass';
+
+      expect(AdminConstants.hasAdminPassword(email), false);
+
+      await AdminConstants.setAdminPassword(email, password);
+
+      expect(AdminConstants.hasAdminPassword(email), true);
+      expect(AdminConstants.verifyAdminPassword(email, password), true);
+    });
+
+    test('rejects an incorrect password for a stored admin', () async {
+      const email = 'newadmin@example.com';
+
+      await AdminConstants.setAdminPassword(email, 'CorrectPassword1');
+
+      expect(AdminConstants.verifyAdminPassword(email, 'CorrectPassword1'), true);
+      expect(AdminConstants.verifyAdminPassword(email, 'wrong-password'), false);
+      expect(AdminConstants.verifyAdminPassword(email, ''), false);
+    });
+
+    test('normalizes email casing when storing and verifying', () async {
+      await AdminConstants.setAdminPassword('MixedCase@Example.com', 'Passw0rd!');
+
+      expect(AdminConstants.hasAdminPassword('mixedcase@example.com'), true);
+      expect(AdminConstants.verifyAdminPassword('MIXEDCASE@EXAMPLE.COM', 'Passw0rd!'), true);
+    });
+
+    test('reports no password for an unconfigured admin', () {
+      expect(AdminConstants.hasAdminPassword('unknown@example.com'), false);
+      expect(AdminConstants.verifyAdminPassword('unknown@example.com', 'anything'), false);
+      expect(AdminConstants.hasAdminPassword(null), false);
+    });
+
+    test('removing an admin password clears the stored credential', () async {
+      const email = 'tempadmin@example.com';
+
+      await AdminConstants.setAdminPassword(email, 'TempPass123');
+      expect(AdminConstants.hasAdminPassword(email), true);
+
+      await AdminConstants.removeAdminPassword(email);
+      expect(AdminConstants.hasAdminPassword(email), false);
+      expect(AdminConstants.verifyAdminPassword(email, 'TempPass123'), false);
     });
   });
 }

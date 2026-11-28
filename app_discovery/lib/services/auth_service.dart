@@ -57,24 +57,10 @@ class AuthService {
       return result.user;
     } on FirebaseAuthException catch (e) {
       print('✗ Auth error: ${e.code} - ${e.message}');
-
-      // If user does not exist in Firebase Auth yet, and it is an authorized admin,
-      // auto-provision their account in Firebase Auth so cloud auth is established!
-      if ((e.code == 'user-not-found' || e.code == 'invalid-credential') &&
-          AdminConstants.isAdminEmail(email)) {
-        try {
-          final createResult = await auth.createUserWithEmailAndPassword(
-            email: email,
-            password: password,
-          );
-          if (createResult.user != null) {
-            await storeSignedUser(createResult.user!.uid, email);
-            return createResult.user;
-          }
-        } catch (createErr) {
-          print('Notice auto-creating admin in Firebase Auth: $createErr');
-        }
-      }
+      // No auto-provisioning here: creating an account on the fly would let any
+      // caller establish credentials with an arbitrary password. Administrator
+      // passwords are validated by AuthProvider against the stored credential
+      // before this point.
       rethrow;
     }
   }
