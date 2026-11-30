@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 import '../../../widgets/loading_indicator_widget.dart';
 import '../../../widgets/empty_state_widget.dart';
 import '../../../widgets/post_card_widget.dart';
+import '../../../widgets/ads/native_ad_card.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/ads/ad_frequency_controller.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../models/category_model.dart';
 import '../../../providers/post_provider.dart';
@@ -77,13 +79,23 @@ class _CategoryPostsScreenState extends State<CategoryPostsScreen> {
                 );
               }
 
+              final posts = postProvider.posts;
               return RefreshIndicator(
                 onRefresh: () => postProvider.fetchPostsByCategory(widget.category.id),
                 child: ListView.builder(
                   padding: const EdgeInsets.only(top: 6, bottom: 24),
-                  itemCount: postProvider.posts.length,
+                  itemCount: AdFrequencyController.combinedLengthFor(posts.length),
                   itemBuilder: (context, index) {
-                    final post = postProvider.posts[index];
+                    // Sponsored native ad slot: after every 3rd post.
+                    if (AdFrequencyController.isAdSlot(index)) {
+                      return NativeAdCard(
+                        slotId: 'category_${widget.category.id}_ad_'
+                            '${AdFrequencyController.adIndexFor(index)}',
+                      );
+                    }
+
+                    final post =
+                        posts[AdFrequencyController.organicIndexFor(index)];
                     return PostCardWidget(
                       post: post,
                       isFavorite: postProvider.isFavorite(post.id),

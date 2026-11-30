@@ -12,6 +12,7 @@ import 'providers/admin_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/notification_provider.dart';
 import 'core/constants/admin_constants.dart';
+import 'core/ads/ad_manager.dart';
 import 'features/home/screens/main_screen.dart';
 import 'widgets/app_background.dart';
 
@@ -56,6 +57,10 @@ void main() async {
   await CloudinaryService.loadConfig();
   await AdminConstants.loadPersistedAdmins();
   await AdminService.hydrateFromDisk();
+
+  // Initialize the Google Mobile Ads SDK once before the first frame. Failures
+  // are swallowed inside AdManager so ads never block app startup.
+  await AdManager.instance.initialize();
 
   // Initialize settings provider before building widget tree
   final settingsProvider = SettingsProvider();

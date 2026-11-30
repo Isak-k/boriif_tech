@@ -178,7 +178,7 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.cyan.withOpacity(0.3)),
+                border: Border.all(color: AppColors.cyan.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
@@ -285,7 +285,7 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
                   margin: const EdgeInsets.only(bottom: 8),
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: isThisSuper ? AppColors.cyan.withOpacity(0.2) : AppColors.surface,
+                      backgroundColor: isThisSuper ? AppColors.cyan.withValues(alpha: 0.2) : AppColors.surface,
                       child: Icon(
                         isThisSuper ? Icons.stars : Icons.security,
                         color: isThisSuper ? AppColors.cyan : AppColors.textSecondary,
@@ -306,7 +306,7 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
                         ? Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: AppColors.cyan.withOpacity(0.15),
+                              color: AppColors.cyan.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: const Text(

@@ -3,10 +3,12 @@ import 'package:provider/provider.dart';
 import '../../../widgets/app_bar_widget.dart';
 import '../../../widgets/bottom_navigation_widget.dart';
 import '../../../widgets/post_card_widget.dart';
+import '../../../widgets/ads/native_ad_card.dart';
 import '../../../widgets/loading_indicator_widget.dart';
 import '../../../widgets/empty_state_widget.dart';
 import '../../../widgets/recent_posts_marquee_widget.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/ads/ad_frequency_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../models/post_model.dart';
@@ -456,7 +458,16 @@ class _HomeScreenState extends State<HomeScreen> {
                       SliverList(
                         delegate: SliverChildBuilderDelegate(
                           (context, index) {
-                            final post = displayedPosts[index];
+                            // Sponsored native ad slot: after every 3rd post.
+                            if (AdFrequencyController.isAdSlot(index)) {
+                              return NativeAdCard(
+                                slotId: 'home_feed_ad_'
+                                    '${AdFrequencyController.adIndexFor(index)}',
+                              );
+                            }
+
+                            final post = displayedPosts[
+                                AdFrequencyController.organicIndexFor(index)];
                             final isFav = postProvider.isFavorite(post.id);
 
                             return PostCardWidget(
@@ -478,7 +489,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               },
                             );
                           },
-                          childCount: displayedPosts.length,
+                          childCount: AdFrequencyController.combinedLengthFor(
+                            displayedPosts.length,
+                          ),
                         ),
                       ),
 

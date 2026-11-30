@@ -7,6 +7,9 @@ import '../../../services/url_launcher_service.dart';
 import '../../../widgets/loading_indicator_widget.dart';
 import '../../../widgets/empty_state_widget.dart';
 import '../../../widgets/cached_app_image.dart';
+import '../../../widgets/ads/native_ad_card.dart';
+import '../../../core/ads/ad_config.dart';
+import '../../../core/ads/ad_manager.dart';
 
 class PostDetailsScreen extends StatefulWidget {
   final String? postId;
@@ -142,6 +145,13 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                   const SizedBox(height: 16),
                 ],
 
+                // Sponsored native ad between the Overview and Description
+                // sections. Only shown for posts with enough content.
+                if (_shouldShowAd(post)) ...[
+                  NativeAdCard(slotId: 'post_details_ad_${post.id}'),
+                  const SizedBox(height: 16),
+                ],
+
                 // Full description
                 if (post.description.isNotEmpty) ...[
                   _buildFullDescription(post),
@@ -157,6 +167,20 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
         ],
       ),
     );
+  }
+
+  /// Whether an in-article ad should appear between the Overview and
+  /// Description sections.
+  ///
+  /// The ad is only shown when ads are available AND the post has both
+  /// sections with enough combined content, so short posts are never
+  /// interrupted.
+  bool _shouldShowAd(Post post) {
+    if (!AdManager.instance.isSupported) return false;
+    if (post.shortDescription.isEmpty || post.description.isEmpty) return false;
+    final contentLength =
+        post.shortDescription.length + post.description.length;
+    return contentLength >= AdConfig.minDescriptionLengthForAd;
   }
 
   Widget _buildHeaderImage(Post post) {

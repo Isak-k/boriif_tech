@@ -59,7 +59,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                         color: const Color(0xD90E131C),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.cyan.withOpacity(0.2),
+                            color: AppColors.cyan.withValues(alpha: 0.2),
                             blurRadius: 16,
                             spreadRadius: 2,
                           ),
@@ -101,7 +101,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                         border: Border.all(color: AppColors.border),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.4),
+                            color: Colors.black.withValues(alpha: 0.4),
                             blurRadius: 20,
                             offset: const Offset(0, 10),
                           ),
@@ -155,7 +155,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                               child: Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: AppColors.error.withOpacity(0.15),
+                                  color: AppColors.error.withValues(alpha: 0.15),
                                   border: Border.all(color: AppColors.error),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
