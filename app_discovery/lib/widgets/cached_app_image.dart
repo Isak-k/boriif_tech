@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../core/theme/app_colors.dart';
+import '../core/theme/boriif_colors.dart';
 
 /// Reusable image widget that handles Cloudinary / network images with local disk caching,
 /// Base64 data URIs, placeholders, and error fallbacks.
@@ -31,7 +32,7 @@ class CachedAppImage extends StatelessWidget {
     final url = imageUrl?.trim();
 
     if (url == null || url.isEmpty) {
-      content = _buildPlaceholder();
+      content = _buildPlaceholder(context);
     } else if (url.startsWith('data:image')) {
       // Base64 Data URI
       try {
@@ -42,10 +43,10 @@ class CachedAppImage extends StatelessWidget {
           width: width,
           height: height,
           fit: fit,
-          errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
+          errorBuilder: (context, error, stackTrace) => _buildPlaceholder(context),
         );
       } catch (_) {
-        content = _buildPlaceholder();
+        content = _buildPlaceholder(context);
       }
     } else {
       // Remote URL (Cloudinary or Firebase) with local device caching
@@ -57,7 +58,7 @@ class CachedAppImage extends StatelessWidget {
         placeholder: (context, url) => Container(
           width: width,
           height: height,
-          color: AppColors.elevatedSurface,
+          color: BoriifColors.of(context).surfaceElevated,
           child: const Center(
             child: SizedBox(
               width: 24,
@@ -69,7 +70,7 @@ class CachedAppImage extends StatelessWidget {
             ),
           ),
         ),
-        errorWidget: (context, url, error) => _buildPlaceholder(),
+        errorWidget: (context, url, error) => _buildPlaceholder(context),
       );
     }
 
@@ -83,16 +84,17 @@ class CachedAppImage extends StatelessWidget {
     return content;
   }
 
-  Widget _buildPlaceholder() {
+  Widget _buildPlaceholder(BuildContext context) {
+    final colors = BoriifColors.of(context);
     return Container(
       width: width,
       height: height,
-      color: AppColors.elevatedSurface,
+      color: colors.surfaceElevated,
       child: Center(
         child: Icon(
           placeholderIcon,
           size: (height != null && height! < 60) ? 24 : 36,
-          color: AppColors.textSecondary.withValues(alpha: 0.6),
+          color: colors.textSecondary.withValues(alpha: 0.6),
         ),
       ),
     );

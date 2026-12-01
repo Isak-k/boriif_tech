@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/boriif_colors.dart';
+import '../../../core/constants/admin_constants.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../providers/auth_provider.dart';
-import '../../../providers/admin_provider.dart';
 import '../../../widgets/snackbar_helper.dart';
-import '../../../core/constants/admin_constants.dart';
 
 class AdminLoginScreen extends StatefulWidget {
   const AdminLoginScreen({super.key});
@@ -28,19 +28,20 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = BoriifColors.of(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Admin Portal'),
-        backgroundColor: const Color(0xCC0E131C),
+        backgroundColor: colors.panel,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: Consumer2<AuthProvider, AdminProvider>(
-        builder: (context, authProvider, adminProvider, _) {
+      body: Consumer<AuthProvider>(
+        builder: (context, authProvider, _) {
           return Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
@@ -56,7 +57,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(color: AppColors.cyan, width: 2.5),
-                        color: const Color(0xD90E131C),
+                        color: colors.surface,
                         boxShadow: [
                           BoxShadow(
                             color: AppColors.cyan.withValues(alpha: 0.2),
@@ -79,7 +80,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                       'Admin Command Center',
                       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: colors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -87,7 +88,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                       'Sign in with authorized administrator credentials',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 28),
@@ -96,9 +97,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                     Container(
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
-                        color: const Color(0xD90E131C),
+                        color: colors.surface,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.border),
+                        border: Border.all(color: colors.border),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.4),
@@ -137,7 +138,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                                   _isPasswordVisible
                                       ? Icons.visibility
                                       : Icons.visibility_off,
-                                  color: AppColors.textSecondary,
+                                  color: colors.textSecondary,
                                 ),
                                 onPressed: () {
                                   setState(() =>
@@ -195,36 +196,75 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                                         return;
                                       }
 
-                                      if (!AdminConstants.isAdminEmail(email)) {
-                                        SnackbarHelper.showError(
+                                      // Authenticate with Firebase Auth, then
+                                      // authorize against the authoritative,
+                                      // rules-aligned check (verified super-admin
+                                      // email or a live admins/{uid} record). No
+                                      // email list or local credential shortcut.
+                                      final success = await authProvider
+                                          .signInWithEmail(email, password);
+
+                                      if (!mounted) return;
+
+                                      if (success && authProvider.isAdmin) {
+                                        SnackbarHelper.showSuccess(
                                           context,
-                                          'Access denied: Only pre-authorized administrators can log in.',
+                                          'Welcome, Administrator',
+                                        );
+                                        Navigator.pushReplacementNamed(
+                                          context,
+                                          AppRouter.adminDashboard,
                                         );
                                         return;
                                       }
 
-                                      final success = await authProvider
-                                          .signInWithEmail(email, password);
+                                      if (success) {
+                                        // Authenticated, but not (yet) an
+                                        // authorized administrator. The one
+                                        // recoverable case is the super-admin
+                                        // whose Firebase email is unverified:
+                                        // the rules (and isAuthorizedAdmin)
+                                        // require email_verified == true, so
+                                        // send the verification link before
+                                        // signing out. This grants no access.
+                                        final user = authProvider.currentUser;
+                                        final superAdminUnverified =
+                                            AdminConstants.isSuperAdmin(user?.email) &&
+                                                user?.emailVerified == false;
 
-                                      if (mounted) {
-                                        if (success) {
-                                          adminProvider.setAdminAccess(true);
-                                          SnackbarHelper.showSuccess(
-                                            context,
-                                            'Welcome, Administrator',
-                                          );
-                                          Navigator.pushReplacementNamed(
-                                            context,
-                                            AppRouter.adminDashboard,
-                                          );
-                                        } else {
+                                        if (superAdminUnverified) {
+                                          final target = user?.email ?? email;
+                                          final sent =
+                                              await authProvider.sendEmailVerification();
+                                          final error = authProvider.errorMessage;
+                                          await authProvider.signOut();
+                                          if (!mounted) return;
                                           SnackbarHelper.showError(
                                             context,
-                                            authProvider.errorMessage ??
-                                                'Invalid administrator credentials.',
+                                            sent
+                                                ? 'Email not verified. A verification link was sent to $target — open it, then sign in again.'
+                                                : 'Email not verified. Could not send the verification link: ${error ?? 'unknown error'}',
                                           );
+                                          return;
                                         }
+
+                                        // Authenticated but not an
+                                        // administrator: never grant console
+                                        // access.
+                                        await authProvider.signOut();
+                                        if (!mounted) return;
+                                        SnackbarHelper.showError(
+                                          context,
+                                          'Access denied: this account is not an authorized administrator.',
+                                        );
+                                        return;
                                       }
+
+                                      SnackbarHelper.showError(
+                                        context,
+                                        authProvider.errorMessage ??
+                                            'Invalid administrator credentials.',
+                                      );
                                     },
                               child: authProvider.isLoading
                                   ? const SizedBox(
@@ -258,13 +298,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                                         SnackbarHelper.showError(
                                           context,
                                           'Enter your admin email first',
-                                        );
-                                        return;
-                                      }
-                                      if (!AdminConstants.isAdminEmail(email)) {
-                                        SnackbarHelper.showError(
-                                          context,
-                                          'Access denied: Only pre-authorized administrators can reset access.',
                                         );
                                         return;
                                       }

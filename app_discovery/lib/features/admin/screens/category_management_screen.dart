@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/boriif_colors.dart';
 import '../../../providers/admin_provider.dart';
 import '../../../providers/category_provider.dart';
 import '../../../models/category_model.dart';
@@ -66,6 +67,7 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
   }
 
   Widget _buildEmptyState(BuildContext context) {
+    final colors = BoriifColors.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -75,7 +77,7 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
             Icon(
               Icons.folder_open,
               size: 64,
-              color: AppColors.textSecondary.withOpacity(0.5),
+              color: colors.textSecondary.withOpacity(0.5),
             ),
             const SizedBox(height: 16),
             Text(
@@ -86,7 +88,7 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
             Text(
               'Create your first category to organize posts',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
+                color: colors.textSecondary,
               ),
               textAlign: TextAlign.center,
             ),
@@ -101,6 +103,7 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
     AdminProvider admin,
     Category category,
   ) {
+    final colors = BoriifColors.of(context);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
@@ -109,7 +112,7 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
         subtitle: Text(
           'ID: ${category.id}',
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: AppColors.textSecondary,
+            color: colors.textSecondary,
           ),
         ),
         trailing: PopupMenuButton(
@@ -136,12 +139,13 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
   }
 
   void _showCreateCategoryDialog(BuildContext context) {
+    final colors = BoriifColors.of(context);
     final nameController = TextEditingController();
 
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: colors.dialogSurface,
         title: Text(
           'Create Category',
           style: Theme.of(context).textTheme.titleLarge,
@@ -208,12 +212,13 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
     AdminProvider admin,
     Category category,
   ) {
+    final colors = BoriifColors.of(context);
     final nameController = TextEditingController(text: category.name);
 
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: colors.dialogSurface,
         title: Text(
           'Edit Category',
           style: Theme.of(context).textTheme.titleLarge,
@@ -281,10 +286,11 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
     AdminProvider admin,
     Category category,
   ) {
+    final colors = BoriifColors.of(context);
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: colors.dialogSurface,
         title: Text(
           'Delete Category',
           style: Theme.of(context).textTheme.titleLarge,

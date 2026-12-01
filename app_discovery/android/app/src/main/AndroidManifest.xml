@@ -6,6 +6,13 @@
     <!-- Required by Google Mobile Ads (AdMob) for advertising id access -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID"/>
 
+    <!--
+      Runtime notification permission (Android 13+ / API 33+). Requested from
+      PushNotificationService via FirebaseMessaging.requestPermission(); on
+      older releases it is ignored.
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
     <application
         android:label="Boriif Tech"
         android:name="${applicationName}"
@@ -21,6 +28,16 @@
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-9477433818491364~8935603464"/>
+
+        <!--
+          Channel FCM uses when a message does not name one itself. Kept in sync
+          with PushNotificationService.boriifNotificationChannelId, which also
+          creates the channel at runtime.
+        -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="boriif_announcements"/>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

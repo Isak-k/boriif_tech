@@ -19,7 +19,6 @@ class ErrorDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: AppColors.surface,
       title: Row(
         children: [
           const Icon(Icons.error_outline, color: AppColors.error, size: 24),

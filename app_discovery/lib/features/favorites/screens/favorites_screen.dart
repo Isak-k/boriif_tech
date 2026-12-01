@@ -7,6 +7,7 @@ import '../../../widgets/empty_state_widget.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../providers/post_provider.dart';
+import '../../../providers/notification_provider.dart';
 import '../../../providers/settings_provider.dart';
 
 class FavoritesScreen extends StatefulWidget {
@@ -34,6 +35,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           backgroundColor: Colors.transparent,
           appBar: AppBarWidget(
             title: AppStrings.get('navigation', 'favorites', lang),
+            onNotificationPressed: () {
+              Navigator.pushNamed(context, AppRouter.notificationCenter);
+            },
+            notificationCount:
+                context.select((NotificationProvider n) => n.unreadCount),
             onProfilePressed: () {
               Navigator.pushNamed(context, AppRouter.profile);
             },

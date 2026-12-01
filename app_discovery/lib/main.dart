@@ -5,6 +5,7 @@ import 'core/routing/app_router.dart';
 import 'services/firebase_service.dart';
 import 'services/cloudinary_service.dart';
 import 'services/admin_service.dart';
+import 'services/push_notification_service.dart';
 import 'providers/auth_provider.dart';
 import 'providers/post_provider.dart';
 import 'providers/category_provider.dart';
@@ -66,6 +67,10 @@ void main() async {
   final settingsProvider = SettingsProvider();
   await settingsProvider.init();
 
+  // Wire FCM (permission, token registration, notification taps). Fire-and-forget
+  // so push setup never blocks app startup; failures are logged internally.
+  PushNotificationService.instance.initialize();
+
   runApp(MyApp(settingsProvider: settingsProvider));
 }
 
@@ -83,25 +88,16 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => PostProvider()),
         ChangeNotifierProvider(create: (_) => CategoryProvider()),
         ChangeNotifierProvider(create: (_) => AdminProvider()),
-        ChangeNotifierProxyProvider<PostProvider, NotificationProvider>(
-          create: (_) => NotificationProvider()..init(),
-          update: (_, postProvider, notificationProvider) {
-            final provider = notificationProvider ?? (NotificationProvider()..init());
-            provider.updatePosts(
-              postProvider.posts,
-              enabled: settingsProvider.pushNotificationsEnabled,
-            );
-            return provider;
-          },
-        ),
+        ChangeNotifierProvider(create: (_) => NotificationProvider()..init()),
       ],
       child: Consumer<SettingsProvider>(
         builder: (context, settings, _) {
           return MaterialApp(
             title: 'Boriif Tech',
+            navigatorKey: AppRouter.navigatorKey,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
-            themeMode: ThemeMode.dark, // Obsidian geometric starry dark theme
+            themeMode: settings.themeMode,
             home: const MainScreen(),
             onGenerateRoute: AppRouter.generateRoute,
             debugShowCheckedModeBanner: false,

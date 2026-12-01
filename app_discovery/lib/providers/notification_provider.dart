@@ -1,171 +1,186 @@
-import 'package:flutter/widgets.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import '../models/post_model.dart';
+import 'package:flutter/foundation.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../models/notification_record.dart';
+import '../services/notification_identity.dart';
+import '../services/notification_repository.dart';
 
-/// A single in-app notification generated when a new post is published.
-class AppNotification {
-  final String postId;
-  final String postTitle;
-  final String postCode;
-  final DateTime timestamp;
-  bool isRead;
-
-  AppNotification({
-    required this.postId,
-    required this.postTitle,
-    required this.postCode,
-    required this.timestamp,
-    this.isRead = false,
-  });
-}
-
-/// Tracks published posts and raises **in-app notifications** whenever a new
-/// post appears in the real-time feed.
+/// Backs the in-app Notification Center with the Firestore notification data.
 ///
-/// How it works:
-/// - The provider receives the current post list from [PostProvider] (via a
-///   proxy provider) on every real-time update.
-/// - The first time it ever runs it records the existing catalogue as a
-///   baseline (so the user is not flooded with the whole back-catalogue).
-/// - Afterwards, any post whose id was never seen before is treated as a new
-///   publication and produces a notification.
-/// - Seen ids are persisted locally so posts published while the app was closed
-///   still produce a notification on the next launch.
+/// The provider owns three things:
+/// - the loaded page(s) of [NotificationRecord]s, newest first;
+/// - the set of post ids the current install has already read;
+/// - the unread badge count.
+///
+/// It never creates notification records — those are produced by trusted
+/// server-side logic. The provider only reads records and writes this install's
+/// own read markers.
 class NotificationProvider extends ChangeNotifier {
-  static const String _knownIdsKey = 'notif_known_post_ids';
-  static const String _baselineKey = 'notif_baseline_set';
-  static const int _maxNotifications = 50;
-  static const int _maxKnownIds = 500;
+  final NotificationRepository _repository = NotificationRepository();
 
-  final List<AppNotification> _notifications = [];
-  final Set<String> _knownPostIds = {};
-  final List<String> _knownOrder = [];
+  final List<NotificationRecord> _notifications = <NotificationRecord>[];
+  final Set<String> _readPostIds = <String>{};
 
-  bool _initialized = false;
-  bool _baselineSet = false;
-  bool _notificationsEnabled = true;
-  bool _notifyScheduled = false;
-  List<Post> _latestPosts = const [];
+  DocumentSnapshot<Map<String, dynamic>>? _cursor;
+  bool _disposed = false;
+  bool _isInitialized = false;
+  bool _isLoading = false;
+  bool _isLoadingMore = false;
+  bool _hasMore = true;
+  int _unreadCount = 0;
+  String? _errorMessage;
 
-  List<AppNotification> get notifications => List.unmodifiable(_notifications);
-  int get unreadCount => _notifications.where((n) => !n.isRead).length;
-  bool get isInitialized => _initialized;
+  /// Everything loaded so far, newest first.
+  List<NotificationRecord> get notifications =>
+      List.unmodifiable(_notifications);
 
+  /// Notifications the user has not opened yet.
+  List<NotificationRecord> get unreadNotifications => _notifications
+      .where((record) => !_readPostIds.contains(record.postId))
+      .toList(growable: false);
+
+  /// Notifications already opened.
+  List<NotificationRecord> get earlierNotifications => _notifications
+      .where((record) => _readPostIds.contains(record.postId))
+      .toList(growable: false);
+
+  int get unreadCount => _unreadCount;
+  bool get isInitialized => _isInitialized;
+  bool get isLoading => _isLoading;
+  bool get isLoadingMore => _isLoadingMore;
+  bool get hasMore => _hasMore;
+  bool get isEmpty => _notifications.isEmpty;
+  String? get errorMessage => _errorMessage;
+
+  /// Establishes the per-install identity and loads the newest page.
   Future<void> init() async {
+    if (_isInitialized) return;
+    _isInitialized = true;
+    await NotificationIdentity.ensureUid();
+    await refresh();
+  }
+
+  /// Reloads from the newest notification. Safe to call repeatedly.
+  Future<void> refresh() async {
+    if (_isLoading) return;
+
+    _isLoading = true;
+    _errorMessage = null;
+    _notify();
+
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final stored = prefs.getStringList(_knownIdsKey) ?? const [];
-      _knownPostIds
+      final page = await _repository.fetchPage();
+      _notifications
         ..clear()
-        ..addAll(stored);
-      _knownOrder
+        ..addAll(page.records);
+      _cursor = page.lastDocument;
+      _hasMore = page.hasMore;
+      _readPostIds
         ..clear()
-        ..addAll(stored);
-      _baselineSet = prefs.getBool(_baselineKey) ?? false;
+        ..addAll(await _repository.readIdsFor(
+          page.records.map((record) => record.postId),
+        ));
+      // Fallback pages are derived from the posts feed, so the server-side
+      // notification count would read zero. Count unread from this page instead.
+      _unreadCount =
+          page.isFallback ? unreadNotifications.length : await _resolveUnreadCount();
+    } catch (error) {
+      _errorMessage = _describe(error);
+    } finally {
+      _isLoading = false;
+      _notify();
+    }
+  }
+
+  /// Appends the next page of older notifications.
+  Future<void> loadMore() async {
+    if (_isLoading || _isLoadingMore || !_hasMore) return;
+
+    _isLoadingMore = true;
+    _notify();
+
+    try {
+      final page = await _repository.fetchPage(startAfter: _cursor);
+      _notifications.addAll(page.records);
+      _cursor = page.lastDocument ?? _cursor;
+      _hasMore = page.hasMore;
+      _readPostIds.addAll(await _repository.readIdsFor(
+        page.records.map((record) => record.postId),
+      ));
+    } catch (error) {
+      // Older pages are non-critical: keep what is already loaded and let the
+      // next scroll attempt retry.
+      debugPrint('Could not load older notifications: $error');
+    } finally {
+      _isLoadingMore = false;
+      _notify();
+    }
+  }
+
+  Future<void> markRead(String postId) async {
+    if (_readPostIds.contains(postId)) return;
+
+    _readPostIds.add(postId);
+    if (_unreadCount > 0) _unreadCount--;
+    _notify();
+
+    try {
+      await _repository.markRead(postId);
+    } catch (error) {
+      _readPostIds.remove(postId);
+      _unreadCount++;
+      _notify();
+      debugPrint('Could not mark notification as read: $error');
+    }
+  }
+
+  Future<void> markAllRead() async {
+    if (_notifications.isEmpty && _unreadCount == 0) return;
+
+    final previousReadIds = Set<String>.from(_readPostIds);
+    final previousUnread = _unreadCount;
+
+    _readPostIds.addAll(_notifications.map((record) => record.postId));
+    _unreadCount = 0;
+    _notify();
+
+    try {
+      await _repository.markAllRead();
+    } catch (error) {
+      _readPostIds
+        ..clear()
+        ..addAll(previousReadIds);
+      _unreadCount = previousUnread;
+      _notify();
+      debugPrint('Could not mark all notifications as read: $error');
+    }
+  }
+
+  Future<int> _resolveUnreadCount() async {
+    try {
+      return await _repository.unreadCount();
     } catch (_) {
-      // Persistence is best-effort; notifications still work in-memory.
-    }
-    _initialized = true;
-    _process();
-  }
-
-  /// Called by the proxy provider whenever [PostProvider] publishes new state.
-  void updatePosts(List<Post> posts, {required bool enabled}) {
-    _latestPosts = posts;
-    _notificationsEnabled = enabled;
-    if (!_initialized) return;
-    _process();
-  }
-
-  void markAllRead() {
-    var changed = false;
-    for (final n in _notifications) {
-      if (!n.isRead) {
-        n.isRead = true;
-        changed = true;
-      }
-    }
-    if (changed) notifyListeners();
-  }
-
-  void clearAll() {
-    if (_notifications.isEmpty) return;
-    _notifications.clear();
-    notifyListeners();
-  }
-
-  void _process() {
-    final posts = _latestPosts;
-    if (posts.isEmpty) return;
-
-    final newPosts = posts.where((p) => !_knownPostIds.contains(p.id)).toList();
-    if (newPosts.isEmpty) return;
-
-    for (final p in newPosts) {
-      _knownPostIds.add(p.id);
-      _knownOrder.add(p.id);
-    }
-    _trimKnownIds();
-    _persistKnownIds();
-
-    // The very first run records the current catalogue as the baseline instead
-    // of alerting the user about posts that already existed.
-    if (!_baselineSet) {
-      _baselineSet = true;
-      _persistBaselineFlag();
-      return;
-    }
-
-    if (!_notificationsEnabled) return;
-
-    final now = DateTime.now();
-    for (final p in newPosts) {
-      _notifications.insert(
-        0,
-        AppNotification(
-          postId: p.id,
-          postTitle: p.title.isEmpty ? 'Untitled' : p.title,
-          postCode: p.code,
-          timestamp: now,
-        ),
-      );
-    }
-    if (_notifications.length > _maxNotifications) {
-      _notifications.removeRange(_maxNotifications, _notifications.length);
-    }
-
-    _safeNotify();
-  }
-
-  void _trimKnownIds() {
-    while (_knownOrder.length > _maxKnownIds) {
-      final removed = _knownOrder.removeAt(0);
-      _knownPostIds.remove(removed);
+      return unreadNotifications.length;
     }
   }
 
-  Future<void> _persistKnownIds() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_knownIdsKey, _knownOrder);
-    } catch (_) {}
+  String _describe(Object error) {
+    final text = error.toString().toLowerCase();
+    if (text.contains('permission-denied') || text.contains('unauthenticated')) {
+      return 'Notifications are not available for this account yet.';
+    }
+    if (text.contains('unavailable') || text.contains('network')) {
+      return 'You appear to be offline. Check your connection and try again.';
+    }
+    return 'Could not load notifications. Please try again.';
   }
 
-  Future<void> _persistBaselineFlag() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_baselineKey, true);
-    } catch (_) {}
+  void _notify() {
+    if (!_disposed) notifyListeners();
   }
 
-  /// Defers the listener notification to after the current frame so it is safe
-  /// to call from within a provider build (proxy provider update).
-  void _safeNotify() {
-    if (_notifyScheduled) return;
-    _notifyScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _notifyScheduled = false;
-      notifyListeners();
-    });
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

@@ -4,6 +4,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import '../../core/ads/ad_config.dart';
 import '../../core/ads/ad_manager.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/boriif_colors.dart';
 
 /// A reusable, theme-aware native advertisement card.
 ///
@@ -71,18 +72,20 @@ class _NativeAdCardState extends State<NativeAdCard> {
     final ad = _nativeAd;
     if (ad == null) return const SizedBox.shrink();
 
+    final colors = BoriifColors.of(context);
+
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF101726),
+        color: colors.surface,
         border: Border(
           top: BorderSide(
             color: AppColors.cyan.withValues(alpha: 0.35),
             width: 1,
           ),
           bottom: BorderSide(
-            color: Colors.white.withValues(alpha: 0.08),
+            color: colors.border,
             width: 1,
           ),
         ),

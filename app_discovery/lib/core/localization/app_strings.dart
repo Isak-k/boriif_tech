@@ -70,6 +70,10 @@ class AppStrings {
       'confirmSignOut': 'Are you sure you want to sign out?',
       'cacheSizeCalculating': 'Calculating cache size...',
       'cacheCleared': 'Cache cleared successfully',
+      'appearance': 'Appearance',
+      'themeSystem': 'System',
+      'themeLight': 'Light',
+      'themeDark': 'Dark',
       'aboutMessage': 'App Discovery helps you discover, promote, and explore amazing apps, articles, and opportunities.',
     },
     'om': {
@@ -87,6 +91,10 @@ class AppStrings {
       'confirmSignOut': 'Ba\'uuf mirkaneessa?',
       'cacheSizeCalculating': 'Hammiiga meeshaa shallagaa jira...',
       'cacheCleared': 'Meeshaa kuufamee milkaa\'ina salphifame',
+      'appearance': 'Bifa Mul\'ataa',
+      'themeSystem': 'Sirna',
+      'themeLight': 'Ifa',
+      'themeDark': 'Dukkana',
       'aboutMessage': 'App Discovery gara app\'ota, barreeffamaa, fi karaa midhaa ta\'an keessaniif isinibarbaada.',
     },
   };

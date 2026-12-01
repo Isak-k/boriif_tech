@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/boriif_colors.dart';
 import '../../../models/post_model.dart';
 import '../../../providers/post_provider.dart';
 import '../../../services/url_launcher_service.dart';
@@ -188,12 +189,13 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
       return const SizedBox.shrink();
     }
 
+    final colors = BoriifColors.of(context);
     return Container(
       width: double.infinity,
       constraints: const BoxConstraints(minHeight: 180, maxHeight: 420),
-      decoration: const BoxDecoration(
-        color: Color(0xFF0B1019),
-        borderRadius: BorderRadius.only(
+      decoration: BoxDecoration(
+        color: colors.surfaceElevated,
+        borderRadius: const BorderRadius.only(
           bottomLeft: Radius.circular(16),
           bottomRight: Radius.circular(16),
         ),
@@ -214,6 +216,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
   }
 
   Widget _buildTitleSection(Post post, bool isFavorite, PostProvider postProvider) {
+    final colors = BoriifColors.of(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -224,7 +227,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                   fontWeight: FontWeight.bold,
                   fontSize: 22,
                   height: 1.3,
-                  color: Colors.white,
+                  color: colors.textPrimary,
                 ),
           ),
         ),
@@ -241,10 +244,10 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: isFavorite ? AppColors.error.withValues(alpha: 0.15) : AppColors.elevatedSurface,
+              color: isFavorite ? AppColors.error.withValues(alpha: 0.15) : colors.surfaceElevated,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: isFavorite ? AppColors.error : AppColors.border,
+                color: isFavorite ? AppColors.error : colors.border,
                 width: 1,
               ),
             ),
@@ -253,14 +256,14 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
               children: [
                 Icon(
                   isFavorite ? Icons.favorite : Icons.favorite_border,
-                  color: isFavorite ? AppColors.error : AppColors.textSecondary,
+                  color: isFavorite ? AppColors.error : colors.textSecondary,
                   size: 20,
                 ),
                 const SizedBox(width: 6),
                 Text(
                   '${post.likesCount}',
                   style: TextStyle(
-                    color: isFavorite ? AppColors.error : Colors.white,
+                    color: isFavorite ? AppColors.error : colors.textPrimary,
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
                   ),
@@ -333,12 +336,12 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.calendar_today, size: 15, color: AppColors.textSecondary),
+                Icon(Icons.calendar_today, size: 15, color: BoriifColors.of(context).textSecondary),
                 const SizedBox(width: 4),
                 Text(
                   'Published $publishDate',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
+                        color: BoriifColors.of(context).textSecondary,
                       ),
                 ),
               ],
@@ -378,6 +381,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
   }
 
   Widget _buildShortDescription(Post post) {
+    final colors = BoriifColors.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -386,7 +390,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.bold,
                 fontSize: 18,
-                color: Colors.white,
+                color: colors.textPrimary,
               ),
         ),
         const SizedBox(height: 8),
@@ -394,7 +398,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
           post.shortDescription,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 height: 1.4,
-                color: Colors.white70,
+                color: colors.textSecondary,
               ),
         ),
       ],
@@ -402,6 +406,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
   }
 
   Widget _buildFullDescription(Post post) {
+    final colors = BoriifColors.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -410,7 +415,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.bold,
                 fontSize: 18,
-                color: Colors.white,
+                color: colors.textPrimary,
               ),
         ),
         const SizedBox(height: 8),
@@ -418,7 +423,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
           post.description,
           style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                 height: 1.5,
-                color: Colors.white.withValues(alpha: 0.85),
+                color: colors.textPrimary,
               ),
         ),
       ],
@@ -426,6 +431,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
   }
 
   Widget _buildActionButtons(Post post) {
+    final colors = BoriifColors.of(context);
     final buttons = <Widget>[];
 
     // Get it now button for app posts (direct 1-tap Google Play Store opening)
@@ -451,7 +457,7 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                       fontSize: 18,
-                      color: Colors.white,
+                      color: colors.textPrimary,
                     ),
               ),
               const SizedBox(height: 12),

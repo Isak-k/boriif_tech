@@ -1,0 +1,5 @@
+# Copy this file to `.dev.vars` (which is git-ignored) and fill in the real
+# values from your Firebase service-account JSON key. NEVER commit real secrets.
+
+FIREBASE_CLIENT_EMAIL="service-account@borif-tech.iam.gserviceaccount.com"
+FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"

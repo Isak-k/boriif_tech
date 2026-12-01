@@ -6,6 +6,12 @@
   sponsored content blends with the design language while remaining clearly
   distinguishable through the "Sponsored" attribution label and accent colour.
 
+  The layout is intentionally compact: tight paddings/spacing and a modest icon
+  so the rendered card stays close in size to a regular post card. The MediaView
+  keeps a height of 0dp with layout_weight="1" so it flexes into whatever space
+  the fixed-height host card provides — this prevents any ad content from being
+  clipped when the headline/body wrap to two lines.
+
   Asset ids (ad_headline, ad_body, ad_media, ad_call_to_action, ad_app_icon,
   ad_price, ad_store, ad_stars, ad_advertiser) are the standard Google Mobile
   Ads native asset ids and are bound in BoriifNativeAdFactory.kt.
@@ -20,10 +26,10 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:paddingTop="12dp"
-        android:paddingBottom="12dp">
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp">
 
         <!-- Icon + headline + advertiser + attribution -->
         <LinearLayout
@@ -34,11 +40,11 @@
 
             <ImageView
                 android:id="@+id/ad_app_icon"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 android:adjustViewBounds="true"
-                android:paddingEnd="10dp"
-                android:paddingRight="10dp" />
+                android:paddingEnd="8dp"
+                android:paddingRight="8dp" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -86,7 +92,7 @@
                 android:id="@+id/boriif_ad_sponsored"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:background="#1F12C9E8"
                 android:paddingStart="6dp"
                 android:paddingEnd="6dp"
@@ -102,7 +108,7 @@
             android:id="@+id/ad_body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:ellipsize="end"
             android:maxLines="2"
             android:textColor="#B3FFFFFF"
@@ -113,13 +119,13 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:background="#0C101A" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:gravity="end|center_vertical"
             android:orientation="horizontal">
 
@@ -146,10 +152,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:backgroundTint="#12C9E8"
-                android:minHeight="36dp"
+                android:minHeight="34dp"
                 android:minWidth="0dp"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
                 android:textColor="#071521"
                 android:textSize="12sp"
                 android:textStyle="bold" />

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
+import 'boriif_colors.dart';
 
 class AppTheme {
   // Light theme colors
@@ -14,20 +15,39 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      scaffoldBackgroundColor: _lightBackground,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: _lightSurface,
-        elevation: 0,
-        centerTitle: false,
-        titleTextStyle: TextStyle(
+      // Transparent so the shared wallpaper stays visible in light mode too.
+      scaffoldBackgroundColor: Colors.transparent,
+      extensions: const [BoriifColors.light],
+      dialogTheme: DialogThemeData(
+        backgroundColor: BoriifColors.light.dialogSurface,
+        titleTextStyle: const TextStyle(
           color: _lightTextPrimary,
           fontSize: 18,
           fontWeight: FontWeight.w600,
         ),
-        iconTheme: IconThemeData(color: _lightTextPrimary),
+        contentTextStyle: const TextStyle(
+          color: _lightTextSecondary,
+          fontSize: 14,
+        ),
       ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: _lightSurface,
+      dividerTheme: const DividerThemeData(
+        color: _lightBorder,
+        thickness: 1,
+        space: 1,
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: BoriifColors.light.panel,
+        elevation: 0,
+        centerTitle: false,
+        titleTextStyle: const TextStyle(
+          color: _lightTextPrimary,
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+        ),
+        iconTheme: const IconThemeData(color: _lightTextPrimary),
+      ),
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        backgroundColor: BoriifColors.light.panel,
         selectedItemColor: AppColors.cyan,
         unselectedItemColor: _lightTextSecondary,
         elevation: 8,
@@ -124,6 +144,24 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: Colors.transparent,
+      extensions: const [BoriifColors.dark],
+      dialogTheme: DialogThemeData(
+        backgroundColor: BoriifColors.dark.dialogSurface,
+        titleTextStyle: const TextStyle(
+          color: AppColors.textPrimary,
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+        ),
+        contentTextStyle: const TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: 14,
+        ),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: AppColors.divider,
+        thickness: 1,
+        space: 1,
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Color(0xCC0E131C),
         elevation: 0,

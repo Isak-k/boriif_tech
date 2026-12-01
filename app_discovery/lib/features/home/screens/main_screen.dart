@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../widgets/bottom_navigation_widget.dart';
+import '../../../widgets/ads/banner_ad_widget.dart';
 import '../../categories/screens/categories_screen.dart';
 import '../../favorites/screens/favorites_screen.dart';
 import 'home_screen.dart';
@@ -56,9 +57,22 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: BottomNavigationWidget(
-        currentIndex: _currentIndex,
-        onTap: _onTabSelected,
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Anchored adaptive banner — Home tab only, sitting directly above
+          // the shared bottom navigation. It stays mounted (merely offstage on
+          // the other tabs) so switching tabs never fires a duplicate request
+          // or reloads the ad.
+          Offstage(
+            offstage: _currentIndex != 0,
+            child: const BannerAdWidget(),
+          ),
+          BottomNavigationWidget(
+            currentIndex: _currentIndex,
+            onTap: _onTabSelected,
+          ),
+        ],
       ),
     );
   }

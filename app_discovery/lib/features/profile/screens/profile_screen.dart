@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../widgets/app_bar_widget.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/boriif_colors.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/notification_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../services/cache_service.dart';
 import '../../../services/app_store_service.dart';
@@ -52,6 +54,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           backgroundColor: Colors.transparent,
           appBar: AppBarWidget(
             title: AppStrings.get('profile', 'profile', lang),
+            onNotificationPressed: () {
+              Navigator.pushNamed(context, AppRouter.notificationCenter);
+            },
+            notificationCount:
+                context.select((NotificationProvider n) => n.unreadCount),
           ),
           body: SingleChildScrollView(
             child: Column(
@@ -127,7 +134,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ],
                   ),
                 ),
-                Divider(color: AppColors.border),
+                const Divider(height: 1),
 
                 // Settings section
                 Padding(
@@ -152,6 +159,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           settings.setPushNotifications(value);
                         },
                       ),
+                      _buildThemeTile(
+                        context,
+                        settings: settings,
+                        lang: lang,
+                      ),
                       _buildSettingsTile(
                         context,
                         icon: Icons.delete_outline,
@@ -169,7 +181,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
 
-                Divider(color: AppColors.border),
+                const Divider(height: 1),
 
                 // About section
                 Padding(
@@ -212,7 +224,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
 
-                Divider(color: AppColors.border),
+                const Divider(height: 1),
 
                 // Admin section
                 Consumer<AuthProvider>(
@@ -273,14 +285,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     String? subtitle,
     required VoidCallback onTap,
   }) {
+    final colors = BoriifColors.of(context);
     return ListTile(
       leading: Icon(icon, color: AppColors.cyan),
       title: Text(title, style: Theme.of(context).textTheme.titleMedium),
       subtitle: subtitle != null
           ? Text(subtitle, style: Theme.of(context).textTheme.bodySmall)
           : null,
-      trailing: const Icon(Icons.arrow_forward_ios,
-          size: 16, color: AppColors.textSecondary),
+      trailing: Icon(Icons.arrow_forward_ios,
+          size: 16, color: colors.textSecondary),
       onTap: onTap,
     );
   }
@@ -303,11 +316,86 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Widget _buildThemeTile(
+    BuildContext context, {
+    required SettingsProvider settings,
+    required String lang,
+  }) {
+    final colors = BoriifColors.of(context);
+    return ListTile(
+      leading: const Icon(Icons.brightness_6, color: AppColors.cyan),
+      title: Text(
+        AppStrings.get('profile', 'appearance', lang),
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      subtitle: Text(
+        _themeModeLabel(settings.themeMode, lang),
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      trailing: Icon(Icons.arrow_forward_ios, size: 16, color: colors.textSecondary),
+      onTap: () => _showThemeDialog(context, settings, lang),
+    );
+  }
+
+  String _themeModeLabel(ThemeMode mode, String lang) {
+    switch (mode) {
+      case ThemeMode.light:
+        return AppStrings.get('profile', 'themeLight', lang);
+      case ThemeMode.system:
+        return AppStrings.get('profile', 'themeSystem', lang);
+      case ThemeMode.dark:
+        return AppStrings.get('profile', 'themeDark', lang);
+    }
+  }
+
+  void _showThemeDialog(
+    BuildContext context,
+    SettingsProvider settings,
+    String lang,
+  ) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(
+          AppStrings.get('profile', 'appearance', lang),
+          style: Theme.of(dialogContext).textTheme.titleLarge,
+        ),
+        children: [
+          RadioGroup<ThemeMode>(
+            groupValue: settings.themeMode,
+            onChanged: (value) {
+              if (value != null) {
+                settings.setThemeMode(value);
+              }
+              Navigator.pop(dialogContext);
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _themeOption(lang, ThemeMode.system, Icons.brightness_auto),
+                _themeOption(lang, ThemeMode.light, Icons.light_mode),
+                _themeOption(lang, ThemeMode.dark, Icons.dark_mode),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _themeOption(String lang, ThemeMode mode, IconData icon) {
+    return RadioListTile<ThemeMode>(
+      value: mode,
+      activeColor: AppColors.cyan,
+      secondary: Icon(icon, color: AppColors.cyan),
+      title: Text(_themeModeLabel(mode, lang)),
+    );
+  }
+
   void _showClearCacheDialog(BuildContext context, String lang) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface,
         title: Text(
           AppStrings.get('profile', 'clearCache', lang),
           style: Theme.of(context).textTheme.titleLarge,
@@ -350,7 +438,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface,
         title: Text(
           AppStrings.get('profile', 'signOut', lang),
           style: Theme.of(context).textTheme.titleLarge,

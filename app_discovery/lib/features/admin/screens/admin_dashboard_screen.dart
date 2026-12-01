@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/boriif_colors.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/admin_provider.dart';
 import '../../../widgets/snackbar_helper.dart';
@@ -34,6 +35,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final admin = context.read<AdminProvider>();
+      // Re-verify admin access against the authoritative Firestore sources on
+      // entry, so the console only operates for a verified super-admin or a
+      // live admins/{uid} record (and a revoked admin is denied).
+      admin.verifyAdminAccess();
       admin.loadDashboardStats();
       admin.loadRecentPosts();
       _loadCacheSize();
@@ -64,12 +69,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       builder: (context, admin, auth, _) {
         final activeEmail = auth.activeEmail ?? AdminConstants.superAdminEmail;
         final isSuper = AdminConstants.isSuperAdmin(activeEmail);
+        final colors = BoriifColors.of(context);
 
         return Scaffold(
           backgroundColor: Colors.transparent,
           drawer: _buildSidebar(context, auth, activeEmail, isSuper),
           appBar: AppBar(
-            backgroundColor: const Color(0xEE0A0F18),
+            backgroundColor: colors.panel,
             elevation: 0,
             leading: Builder(
               builder: (ctx) => IconButton(
@@ -108,7 +114,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
               IconButton(
                 tooltip: 'Sign Out',
-                icon: const Icon(Icons.logout_rounded, color: Colors.white70, size: 20),
+                icon: Icon(Icons.logout_rounded, color: colors.textSecondary, size: 20),
                 onPressed: () => _showSignOutDialog(context, auth),
               ),
             ],
@@ -134,8 +140,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     String email,
     bool isSuper,
   ) {
+    final colors = BoriifColors.of(context);
     return Drawer(
-      backgroundColor: const Color(0xFF090E17),
+      backgroundColor: colors.panel,
       child: SafeArea(
         child: Column(
           children: [
@@ -143,7 +150,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: const Color(0xFF101726),
+                color: colors.surface,
                 border: Border(
                   bottom: BorderSide(
                     color: AppColors.cyan.withValues(alpha: 0.2),
@@ -179,8 +186,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           email,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: colors.textPrimary,
                             fontWeight: FontWeight.bold,
                             fontSize: 14,
                           ),
@@ -193,13 +200,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               decoration: BoxDecoration(
                                 color: isSuper
                                     ? AppColors.cyan.withValues(alpha: 0.2)
-                                    : Colors.white12,
+                                    : colors.surfaceElevated,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 isSuper ? 'SUPER ADMIN' : 'ADMIN',
                                 style: TextStyle(
-                                  color: isSuper ? AppColors.cyan : Colors.white70,
+                                  color: isSuper ? AppColors.cyan : colors.textSecondary,
                                   fontSize: 9,
                                   fontWeight: FontWeight.bold,
                                   letterSpacing: 0.5,
@@ -314,10 +321,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFF0C121D),
+                color: colors.panel,
                 border: Border(
                   top: BorderSide(
-                    color: AppColors.border.withValues(alpha: 0.5),
+                    color: colors.border.withValues(alpha: 0.5),
                     width: 1,
                   ),
                 ),
@@ -334,9 +341,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     fontSize: 14,
                   ),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   'Sign out of admin portal',
-                  style: TextStyle(color: Colors.white54, fontSize: 11),
+                  style: TextStyle(color: colors.textMuted, fontSize: 11),
                 ),
                 onTap: () {
                   Navigator.pop(context);
@@ -372,6 +379,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     required bool isSelected,
     required VoidCallback onTap,
   }) {
+    final colors = BoriifColors.of(context);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(
@@ -385,13 +393,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: ListTile(
         leading: Icon(
           icon,
-          color: isSelected ? AppColors.cyan : Colors.white70,
+          color: isSelected ? AppColors.cyan : colors.textSecondary,
           size: 22,
         ),
         title: Text(
           title,
           style: TextStyle(
-            color: isSelected ? AppColors.cyan : Colors.white,
+            color: isSelected ? AppColors.cyan : colors.textPrimary,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
             fontSize: 14,
           ),
@@ -399,14 +407,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         subtitle: Text(
           subtitle,
           style: TextStyle(
-            color: isSelected ? Colors.white70 : AppColors.textSecondary,
+            color: colors.textSecondary,
             fontSize: 11,
           ),
         ),
         trailing: Icon(
           Icons.arrow_forward_ios_rounded,
           size: 12,
-          color: isSelected ? AppColors.cyan : Colors.white24,
+          color: isSelected ? AppColors.cyan : colors.textMuted,
         ),
         onTap: onTap,
       ),
@@ -422,6 +430,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     String activeEmail,
     bool isSuper,
   ) {
+    final colors = BoriifColors.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -433,16 +442,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.analytics_outlined, color: AppColors.cyan, size: 20),
-                SizedBox(width: 8),
+                const Icon(Icons.analytics_outlined, color: AppColors.cyan, size: 20),
+                const SizedBox(width: 8),
                 Text(
                   'Overview & Analytics',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    color: colors.textPrimary,
                   ),
                 ),
               ],
@@ -452,7 +461,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ? 'All time'
                   : 'Last ${admin.analyticsRange.label.toLowerCase()}',
               style: TextStyle(
-                color: AppColors.textSecondary.withValues(alpha: 0.7),
+                color: colors.textSecondary.withValues(alpha: 0.7),
                 fontSize: 12,
               ),
             ),
@@ -472,16 +481,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.history_rounded, color: AppColors.cyan, size: 20),
-                SizedBox(width: 8),
+                const Icon(Icons.history_rounded, color: AppColors.cyan, size: 20),
+                const SizedBox(width: 8),
                 Text(
                   'Recent Activity',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    color: colors.textPrimary,
                   ),
                 ),
               ],
@@ -507,10 +516,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildExecutiveBanner(String email, bool isSuper) {
+    final colors = BoriifColors.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F1522),
+        color: colors.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.cyan.withValues(alpha: 0.3)),
         boxShadow: [
@@ -545,10 +555,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     Flexible(
                       child: Text(
                         email,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          color: colors.textPrimary,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -559,17 +569,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       decoration: BoxDecoration(
                         color: isSuper
                             ? AppColors.cyan.withValues(alpha: 0.2)
-                            : Colors.white12,
+                            : colors.surfaceElevated,
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(
-                          color: isSuper ? AppColors.cyan : Colors.white30,
+                          color: isSuper ? AppColors.cyan : colors.border,
                           width: 0.8,
                         ),
                       ),
                       child: Text(
                         isSuper ? 'SUPER ADMIN' : 'ADMIN',
                         style: TextStyle(
-                          color: isSuper ? AppColors.cyan : Colors.white70,
+                          color: isSuper ? AppColors.cyan : colors.textSecondary,
                           fontSize: 9,
                           fontWeight: FontWeight.bold,
                         ),
@@ -578,11 +588,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ],
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Full Management Access • Firebase & Cloudinary Sync Active',
                   style: TextStyle(
                     fontSize: 11,
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                   ),
                 ),
               ],
@@ -594,6 +604,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildRangeSelector(AdminProvider admin) {
+    final colors = BoriifColors.of(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
@@ -610,19 +621,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 decoration: BoxDecoration(
                   color: isSelected
                       ? AppColors.cyan.withValues(alpha: 0.18)
-                      : const Color(0xFF0F1522),
+                      : colors.surfaceElevated,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: isSelected
                         ? AppColors.cyan
-                        : AppColors.border.withValues(alpha: 0.6),
+                        : colors.border.withValues(alpha: 0.6),
                     width: 1,
                   ),
                 ),
                 child: Text(
                   range.label,
                   style: TextStyle(
-                    color: isSelected ? AppColors.cyan : AppColors.textSecondary,
+                    color: isSelected ? AppColors.cyan : colors.textSecondary,
                     fontSize: 12,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                   ),
@@ -684,12 +695,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     IconData icon,
     Color accentColor,
   ) {
+    final colors = BoriifColors.of(context);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F1522),
+        color: colors.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.6)),
+        border: Border.all(color: colors.border.withValues(alpha: 0.6)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -700,8 +712,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             children: [
               Text(
                 title,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
+                style: TextStyle(
+                  color: colors.textSecondary,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
                 ),
@@ -723,22 +735,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildRecentPostsList(BuildContext context, AdminProvider admin) {
+    final colors = BoriifColors.of(context);
     if (admin.recentPosts.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: const Color(0xFF0F1522),
+          color: colors.surface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: colors.border),
         ),
-        child: const Center(
+        child: Center(
           child: Column(
             children: [
-              Icon(Icons.inbox_outlined, size: 40, color: AppColors.textSecondary),
-              SizedBox(height: 8),
+              Icon(Icons.inbox_outlined, size: 40, color: colors.textSecondary),
+              const SizedBox(height: 8),
               Text(
                 'No recent posts found.',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                style: TextStyle(color: colors.textSecondary, fontSize: 13),
               ),
             ],
           ),
@@ -751,9 +764,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         return Container(
           margin: const EdgeInsets.only(bottom: 10),
           decoration: BoxDecoration(
-            color: const Color(0xFF0F1522),
+            color: colors.surface,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border.withValues(alpha: 0.5)),
+            border: Border.all(color: colors.border.withValues(alpha: 0.5)),
           ),
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -776,10 +789,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     post.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
-                      color: Colors.white,
+                      color: colors.textPrimary,
                     ),
                   ),
                 ),
@@ -865,6 +878,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     String activeEmail,
     bool isSuper,
   ) {
+    final colors = BoriifColors.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -872,16 +886,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _buildExecutiveBanner(activeEmail, isSuper),
         const SizedBox(height: 20),
 
-        const Row(
+        Row(
           children: [
-            Icon(Icons.security_rounded, color: AppColors.cyan, size: 20),
-            SizedBox(width: 8),
+            const Icon(Icons.security_rounded, color: AppColors.cyan, size: 20),
+            const SizedBox(width: 8),
             Text(
               'Security & Administrator Settings',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: colors.textPrimary,
               ),
             ),
           ],
@@ -890,31 +904,31 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
         Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF0F1522),
+            color: colors.surface,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: colors.border),
           ),
           child: Column(
             children: [
               // Change Password Option
               ListTile(
                 leading: const Icon(Icons.lock_reset, color: AppColors.cyan),
-                title: const Text(
+                title: Text(
                   'Change Admin Password',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
-                    color: Colors.white,
+                    color: colors.textPrimary,
                   ),
                 ),
-                subtitle: const Text(
+                subtitle: Text(
                   'Update password for administrator portal login',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
                 ),
-                trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.white54),
+                trailing: Icon(Icons.arrow_forward_ios, size: 14, color: colors.textMuted),
                 onTap: () => _showChangePasswordDialog(context),
               ),
-              const Divider(height: 1, color: AppColors.border),
+              Divider(height: 1, color: colors.border),
 
               // Superadmin Management
               if (isSuper) ...[
@@ -922,12 +936,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   leading: const Icon(Icons.manage_accounts, color: Colors.amberAccent),
                   title: Row(
                     children: [
-                      const Text(
+                      Text(
                         'Add / Manage Administrators',
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 14,
-                          color: Colors.white,
+                          color: colors.textPrimary,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -948,55 +962,55 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ),
                     ],
                   ),
-                  subtitle: const Text(
+                  subtitle: Text(
                     'Grant or revoke administrator access rights',
-                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    style: TextStyle(fontSize: 12, color: colors.textSecondary),
                   ),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.white54),
+                  trailing: Icon(Icons.arrow_forward_ios, size: 14, color: colors.textMuted),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => const AdminManagementScreen()),
                   ),
                 ),
-                const Divider(height: 1, color: AppColors.border),
+                Divider(height: 1, color: colors.border),
               ],
 
               // Cloudinary Configuration
               ListTile(
                 leading: const Icon(Icons.cloud_upload_outlined, color: Colors.lightBlueAccent),
-                title: const Text(
+                title: Text(
                   'Cloudinary Image Integration',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
-                    color: Colors.white,
+                    color: colors.textPrimary,
                   ),
                 ),
                 subtitle: Text(
                   CloudinaryService.isConfigured()
                       ? 'Connected: ${CloudinaryService.cloudName}'
                       : 'Unconfigured (default fallback active)',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
                 ),
-                trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.white54),
+                trailing: Icon(Icons.arrow_forward_ios, size: 14, color: colors.textMuted),
                 onTap: () => _showCloudinaryConfigDialog(context),
               ),
-              const Divider(height: 1, color: AppColors.border),
+              Divider(height: 1, color: colors.border),
 
               // Cache & Device Maintenance
               ListTile(
                 leading: const Icon(Icons.cleaning_services_outlined, color: Colors.tealAccent),
-                title: const Text(
+                title: Text(
                   'Purge Device Image Cache',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
-                    color: Colors.white,
+                    color: colors.textPrimary,
                   ),
                 ),
                 subtitle: Text(
                   'Current cache size: $_cacheSizeText',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
                 ),
                 trailing: ElevatedButton(
                   style: ElevatedButton.styleFrom(
@@ -1025,7 +1039,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            color: const Color(0xFF0F1522),
+            color: colors.surface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
           ),
@@ -1034,14 +1048,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.power_settings_new_rounded, color: AppColors.error, size: 22),
-                    SizedBox(width: 8),
+                    const Icon(Icons.power_settings_new_rounded, color: AppColors.error, size: 22),
+                    const SizedBox(width: 8),
                     Text(
                       'Session Control',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: colors.textPrimary,
                         fontWeight: FontWeight.bold,
                         fontSize: 15,
                       ),
@@ -1049,9 +1063,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'End your administrative session safely. You will need your credentials to log back in.',
-                  style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                  style: TextStyle(color: colors.textSecondary, fontSize: 12),
                 ),
                 const SizedBox(height: 16),
                 SizedBox(
@@ -1084,31 +1098,32 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   void _showCloudinaryConfigDialog(BuildContext context) {
+    final colors = BoriifColors.of(context);
     final cloudNameController = TextEditingController(text: CloudinaryService.cloudName);
     final presetController = TextEditingController(text: CloudinaryService.uploadPreset);
 
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF0E131C),
+        backgroundColor: colors.dialogSurface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: const BorderSide(color: AppColors.cyan, width: 1.2),
         ),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.cloud_upload_outlined, color: AppColors.cyan),
-            SizedBox(width: 10),
-            Text('Cloudinary Settings', style: TextStyle(color: Colors.white, fontSize: 16)),
+            const Icon(Icons.cloud_upload_outlined, color: AppColors.cyan),
+            const SizedBox(width: 10),
+            Text('Cloudinary Settings', style: TextStyle(color: colors.textPrimary, fontSize: 16)),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Configure your Cloudinary credentials for direct high-speed image uploads:',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+              style: TextStyle(color: colors.textSecondary, fontSize: 12),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -1133,7 +1148,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white70)),
+            child: Text('Cancel', style: TextStyle(color: colors.textSecondary)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.cyan, foregroundColor: Colors.black),
@@ -1160,6 +1175,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   void _showChangePasswordDialog(BuildContext context) {
+    final colors = BoriifColors.of(context);
     final newPasswordController = TextEditingController();
     final confirmPasswordController = TextEditingController();
     bool isObscured = true;
@@ -1168,27 +1184,27 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: const Color(0xFF0E131C),
+          backgroundColor: colors.dialogSurface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
             side: const BorderSide(color: AppColors.cyan, width: 1.5),
           ),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.lock_reset, color: AppColors.cyan),
-              SizedBox(width: 10),
+              const Icon(Icons.lock_reset, color: AppColors.cyan),
+              const SizedBox(width: 10),
               Text(
                 'Change Admin Password',
-                style: TextStyle(color: Colors.white, fontSize: 16),
+                style: TextStyle(color: colors.textPrimary, fontSize: 16),
               ),
             ],
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 'Enter your new administrator password. This will update your sign-in credentials immediately.',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                style: TextStyle(color: colors.textSecondary, fontSize: 13),
               ),
               const SizedBox(height: 16),
               TextField(
@@ -1219,7 +1235,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel', style: TextStyle(color: Colors.white70)),
+              child: Text('Cancel', style: TextStyle(color: colors.textSecondary)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -1271,23 +1287,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   void _showSignOutDialog(BuildContext context, AuthProvider auth) {
+    final colors = BoriifColors.of(context);
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF0E131C),
+        backgroundColor: colors.dialogSurface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: colors.border),
         ),
-        title: const Text('Sign Out', style: TextStyle(color: Colors.white)),
-        content: const Text(
+        title: Text('Sign Out', style: TextStyle(color: colors.textPrimary)),
+        content: Text(
           'Are you sure you want to exit the Admin Command Center?',
-          style: TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: colors.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white70)),
+            child: Text('Cancel', style: TextStyle(color: colors.textSecondary)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),

@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/auth_service.dart';
 import '../models/user_model.dart';
-import '../core/constants/admin_constants.dart';
 
 /// Provider for managing authentication state
 class AuthProvider extends ChangeNotifier {
@@ -30,11 +29,19 @@ class AuthProvider extends ChangeNotifier {
   /// Initialize authentication state on app start
   void _initializeAuthState() {
     _authService.authStateChanges.listen((user) {
+      // Anonymous sessions are only used to scope notification read-state to
+      // this install. They are not user accounts and must never surface in the
+      // sign-in / sign-out UI.
+      if (user != null && user.isAnonymous) {
+        _currentUser = null;
+        _currentAppUser = null;
+        _isAdmin = false;
+        notifyListeners();
+        return;
+      }
+
       _currentUser = user;
       if (user != null) {
-        if (AdminConstants.isAdminEmail(user.email)) {
-          _isAdmin = true;
-        }
         _loadUserData(user.uid);
       } else {
         _currentAppUser = null;
@@ -44,124 +51,66 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
-  /// Load user data from Firestore
+  /// Load user data from Firestore and resolve administrator status.
+  ///
+  /// `_isAdmin` is set ONLY from the authoritative, rules-aligned check
+  /// (verified super-admin email or a live `admins/{uid}` record). The legacy
+  /// `users/{uid}.isAdmin` flag and the local SharedPreferences admin list are
+  /// never used to grant access.
   Future<void> _loadUserData(String userId) async {
     try {
-      final userData = await _authService.getUserData(userId);
-      _currentAppUser = userData;
-      if (AdminConstants.isAdminEmail(_currentUser?.email)) {
-        _isAdmin = true;
-      } else {
-        _isAdmin = userData?.isAdmin ?? false;
-      }
-      notifyListeners();
+      _currentAppUser = await _authService.getUserData(userId);
     } catch (e) {
       print('Error loading user data: $e');
-      if (AdminConstants.isAdminEmail(_currentUser?.email)) {
-        _isAdmin = true;
-        notifyListeners();
-      }
     }
+
+    try {
+      _isAdmin = await _authService.isCurrentUserAdmin();
+    } catch (e) {
+      print('Error checking admin status: $e');
+      _isAdmin = false;
+    }
+    notifyListeners();
+
+    // Safely complete a previously unsuccessful super-admin bootstrap for a
+    // RESTORED session (no interactive sign-in). Strictly guarded inside
+    // AuthService.ensureSuperAdminBootstrap to the verified super-admin email,
+    // so it is a no-op for every other account and never escalates privileges.
+    await _authService.ensureSuperAdminBootstrap();
   }
 
   /// Sign in with email and password.
   ///
-  /// Strategy: try Firebase Auth first so the real stored password is always
-  /// validated. If Firebase Auth is unavailable (account disabled, provider
-  /// disabled in console, no network), fall back to the locally stored
-  /// credential for administrators.
+  /// Authentication and authorization are delegated to Firebase Auth and the
+  /// authoritative admin check. There is no local-credential fallback: a
+  /// locally stored password hash or email list can never establish an admin
+  /// session.
   Future<bool> signInWithEmail(String email, String password) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
-    final isSuper = AdminConstants.isSuperAdmin(email);
-    final isAdmin = AdminConstants.isAdminEmail(email);
-
     try {
       final user = await _authService.signInWithEmail(email, password);
       _currentUser = user;
       if (user != null) {
-        if (isAdmin) {
-          _isAdmin = true;
-        }
         await _loadUserData(user.uid);
       }
       _isLoading = false;
       notifyListeners();
       return true;
     } catch (e) {
-      // Firebase Auth could not authenticate. For administrators, fall back
-      // to the locally stored credential so the admin console remains
-      // reachable even when Firebase Auth is unavailable.
-      if (isAdmin) {
-        final localOk = isSuper
-            ? AdminConstants.verifySuperAdminPassword(password)
-            : (AdminConstants.hasAdminPassword(email) &&
-                AdminConstants.verifyAdminPassword(email, password));
-
-        if (localOk) {
-          // Email/Password auth is enabled: make sure a real Firebase Auth
-          // account exists for this administrator so future sign-ins validate
-          // against Firebase. We only ever provision with a password that
-          // already matched the stored credential — never an arbitrary one.
-          try {
-            final created = await _authService.createUser(email, password);
-            if (created != null) {
-              _currentUser = created;
-              _isAdmin = true;
-              await _loadUserData(created.uid);
-              _isLoading = false;
-              notifyListeners();
-              return true;
-            }
-          } catch (_) {
-            // Account already exists (password divergence) or provider issue;
-            // fall back to the local admin session below.
-          }
-          return await _establishAdminSession(email);
-        }
-
-        // No matching local credential. Give a clear message.
-        if (isSuper) {
-          _errorMessage =
-              'Incorrect password for $email. Tap "Forgot password?" to reset it by email, or clear the app data to restore the default password.';
-        } else if (!AdminConstants.hasAdminPassword(email)) {
-          _errorMessage =
-              'Incorrect password for $email. If this account was created before passwords were stored, sign in with the original Firebase password or ask the Super Administrator to reset it.';
-        } else {
-          _errorMessage = 'Incorrect password for $email';
-        }
-      } else {
-        _errorMessage = e.toString();
-      }
-
+      _errorMessage = e.toString();
       _isLoading = false;
       notifyListeners();
       return false;
     }
   }
 
-  /// Establish an active admin session without Firebase Auth (used as a
-  /// fallback when Firebase Auth is unavailable but the local credential
-  /// matched).
-  Future<bool> _establishAdminSession(String email) async {
-    _isAdmin = true;
-    final uid = 'admin_${email.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_')}';
-    _currentAppUser = AppUser(
-      id: uid,
-      email: email,
-      isAdmin: true,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-    );
-    await _authService.storeSignedUser(uid, email);
-    _isLoading = false;
-    notifyListeners();
-    return true;
-  }
-
-  /// Create a new user account (with admin role if email is pre-authorized)
+  /// Create a new user account.
+  ///
+  /// Creating an account never grants administrator privileges; authority is
+  /// resolved solely from the authoritative, rules-aligned check.
   Future<bool> createUser(String email, String password) async {
     _isLoading = true;
     _errorMessage = null;
@@ -171,31 +120,12 @@ class AuthProvider extends ChangeNotifier {
       final user = await _authService.createUser(email, password);
       _currentUser = user;
       if (user != null) {
-        if (AdminConstants.isAdminEmail(user.email)) {
-          _isAdmin = true;
-        }
         await _loadUserData(user.uid);
       }
       _isLoading = false;
       notifyListeners();
       return true;
     } catch (e) {
-      if (AdminConstants.isAdminEmail(email)) {
-        _isAdmin = true;
-        final uid = 'admin_${email.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_')}';
-        _currentAppUser = AppUser(
-          id: uid,
-          email: email,
-          isAdmin: true,
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-        );
-        _authService.storeSignedUser(uid, email);
-        _isLoading = false;
-        notifyListeners();
-        return true;
-      }
-
       _errorMessage = e.toString();
       _isLoading = false;
       notifyListeners();
@@ -231,17 +161,38 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  /// Change password for current administrator
+  /// Send a Firebase Auth email-verification link to the signed-in user.
+  ///
+  /// Used when an administrator signs in with an unverified email: the
+  /// rules-aligned authorization check requires `emailVerified == true`.
+  Future<bool> sendEmailVerification() async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _authService.sendEmailVerification();
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Change password for the current authenticated user.
+  ///
+  /// Only Firebase Auth is updated — no password or password hash is ever
+  /// persisted to Firestore or SharedPreferences.
   Future<bool> changePassword(String newPassword) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
-      final email = activeEmail;
-      if (AdminConstants.isSuperAdmin(email)) {
-        await AdminConstants.updateSuperAdminPassword(newPassword);
-      }
       await _authService.updatePassword(newPassword);
       _isLoading = false;
       notifyListeners();
@@ -254,25 +205,18 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  /// Check if current user is admin
+  /// Re-resolve administrator status from the authoritative sources.
+  ///
+  /// This is also how a revoked administrator loses client-side access: once
+  /// the `admins/{uid}` record is removed, the live check returns false.
   Future<void> checkAdminStatus() async {
-    if (_currentUser == null && !_isAdmin) return;
-    
     try {
-      if (AdminConstants.isAdminEmail(activeEmail) || _isAdmin) {
-        _isAdmin = true;
-      } else {
-        final isAdmin = await _authService.isCurrentUserAdmin();
-        _isAdmin = isAdmin;
-      }
-      notifyListeners();
+      _isAdmin = await _authService.isCurrentUserAdmin();
     } catch (e) {
       print('Error checking admin status: $e');
-      if (AdminConstants.isAdminEmail(activeEmail)) {
-        _isAdmin = true;
-        notifyListeners();
-      }
+      _isAdmin = false;
     }
+    notifyListeners();
   }
 
   /// Sign out current user

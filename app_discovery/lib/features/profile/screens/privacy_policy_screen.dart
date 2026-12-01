@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/boriif_colors.dart';
 
 /// Full-screen professional Privacy Policy page.
 /// Extends edge-to-edge with clean typography, clear section hierarchy,
@@ -9,8 +10,9 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = BoriifColors.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E17),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Privacy Policy'),
         leading: IconButton(
@@ -48,10 +50,10 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                const Text(
+                Text(
                   'Last Updated: November 2026',
                   style: TextStyle(
-                    color: Colors.white54,
+                    color: colors.textMuted,
                     fontSize: 11,
                   ),
                 ),
@@ -59,30 +61,31 @@ class PrivacyPolicyScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            const Text(
+            Text(
               'Privacy Policy for Boriif Tech',
               style: TextStyle(
-                color: Colors.white,
+                color: colors.textPrimary,
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
                 height: 1.25,
               ),
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Your privacy is fundamentally important to us. This Privacy Policy explains how Boriif Tech ("we", "our", or "the App") collects, uses, stores, and protects information when you use our mobile application and related services.',
               style: TextStyle(
-                color: Colors.white70,
+                color: colors.textSecondary,
                 fontSize: 14,
                 height: 1.5,
               ),
             ),
             const SizedBox(height: 24),
 
-            _buildDivider(),
+            _buildDivider(colors),
 
             // 1. Introduction
             _buildSection(
+              colors: colors,
               number: '1',
               title: 'Introduction',
               content:
@@ -91,6 +94,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             // 2. Information We Collect
             _buildSection(
+              colors: colors,
               number: '2',
               title: 'Information We Collect',
               content:
@@ -103,6 +107,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             // 3. How We Use Information
             _buildSection(
+              colors: colors,
               number: '3',
               title: 'How We Use Information',
               content:
@@ -116,6 +121,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             // 4. Information Sharing and Disclosure
             _buildSection(
+              colors: colors,
               number: '4',
               title: 'Information Sharing and Disclosure',
               content:
@@ -125,6 +131,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             // 5. Data Storage and Security
             _buildSection(
+              colors: colors,
               number: '5',
               title: 'Data Storage and Security',
               content:
@@ -136,6 +143,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             // 6. Third-Party Services
             _buildSection(
+              colors: colors,
               number: '6',
               title: 'Third-Party Services',
               content:
@@ -145,8 +153,9 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   '• Google Play Store: When tapping "Get It Now", the app opens Google Play Store via the official com.android.vending package intent so you can safely install apps directly from Google.',
             ),
 
-            // 7. Children\'s Privacy
+            // 7. Children's Privacy
             _buildSection(
+              colors: colors,
               number: '7',
               title: 'Children\'s Privacy',
               content:
@@ -155,6 +164,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             // 8. User Rights and Data Deletion
             _buildSection(
+              colors: colors,
               number: '8',
               title: 'User Rights and Data Deletion',
               content:
@@ -166,6 +176,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             // 9. Changes to This Privacy Policy
             _buildSection(
+              colors: colors,
               number: '9',
               title: 'Changes to This Privacy Policy',
               content:
@@ -174,6 +185,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             // 10. Contact Information
             _buildSection(
+              colors: colors,
               number: '10',
               title: 'Contact Information',
               content:
@@ -190,7 +202,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
               child: Text(
                 '© 2026 Boriif Tech. All rights reserved.',
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.4),
+                  color: colors.textMuted,
                   fontSize: 12,
                 ),
               ),
@@ -203,6 +215,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
   }
 
   Widget _buildSection({
+    required BoriifColors colors,
     required String number,
     required String title,
     required String content,
@@ -239,8 +252,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: colors.textPrimary,
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
                   ),
@@ -251,8 +264,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             content,
-            style: const TextStyle(
-              color: Colors.white70,
+            style: TextStyle(
+              color: colors.textSecondary,
               fontSize: 14,
               height: 1.55,
             ),
@@ -262,11 +275,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildDivider() {
+  Widget _buildDivider(BoriifColors colors) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Divider(
-        color: Colors.white.withValues(alpha: 0.1),
+        color: colors.divider,
         thickness: 1,
       ),
     );

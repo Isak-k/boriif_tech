@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/boriif_colors.dart';
 import '../../../providers/admin_provider.dart';
 import '../../../providers/post_provider.dart';
 import '../../../models/post_model.dart';
@@ -172,6 +173,7 @@ class _PostManagementScreenState extends State<PostManagementScreen> {
   }
 
   Widget _buildEmptyState(BuildContext context) {
+    final colors = BoriifColors.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -180,7 +182,7 @@ class _PostManagementScreenState extends State<PostManagementScreen> {
             Icon(
               Icons.article_outlined,
               size: 64,
-              color: AppColors.textSecondary.withOpacity(0.5),
+              color: colors.textSecondary.withOpacity(0.5),
             ),
             const SizedBox(height: 16),
             Text(
@@ -191,7 +193,7 @@ class _PostManagementScreenState extends State<PostManagementScreen> {
             Text(
               'Create your first post to get started',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
+                color: colors.textSecondary,
               ),
             ),
           ],
@@ -213,6 +215,7 @@ class _PostManagementScreenState extends State<PostManagementScreen> {
   }
 
   Widget _buildPostItem(BuildContext context, AdminProvider admin, Post post) {
+    final colors = BoriifColors.of(context);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -331,7 +334,7 @@ class _PostManagementScreenState extends State<PostManagementScreen> {
                 Text(
                   '${post.viewsCount}',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -340,17 +343,17 @@ class _PostManagementScreenState extends State<PostManagementScreen> {
                 Text(
                   '${post.likesCount}',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                   ),
                 ),
                 const SizedBox(width: 14),
                 Icon(Icons.calendar_today,
-                    size: 15, color: AppColors.textSecondary),
+                    size: 15, color: colors.textSecondary),
                 const SizedBox(width: 4),
                 Text(
                   _formatDate(post.createdAt),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                   ),
                 ),
               ],
@@ -384,10 +387,11 @@ class _PostManagementScreenState extends State<PostManagementScreen> {
     AdminProvider admin,
     Post post,
   ) {
+    final colors = BoriifColors.of(context);
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: colors.dialogSurface,
         title: Text(
           'Delete Post',
           style: Theme.of(context).textTheme.titleLarge,

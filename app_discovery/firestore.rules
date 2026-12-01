@@ -1,25 +1,149 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Posts: public read, allow create, update, delete for testing & management
+
+    // ============================ helpers ============================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // The Super Administrator is identified by a hardcoded address whose email
+    // must be verified in Firebase Auth. Keep this in sync with
+    // AdminConstants.superAdminEmail (lib/core/constants/admin_constants.dart).
+    function isVerifiedSuperAdmin() {
+      return isSignedIn()
+          && request.auth.token.email_verified == true
+          && request.auth.token.email == 'hisakkedi@gmail.com';
+    }
+
+    // A user is an administrator only when their /admins document:
+    //   1. exists (a missing document makes get() fail -> deny),
+    //   2. is flagged isAdmin == true, and
+    //   3. is keyed by their own Auth UID.
+    // The document is read live on every request, so revoking an administrator
+    // (deleting the record) removes their privileges immediately.
+    function isAdminDocument() {
+      let adminDoc = get(/databases/$(database)/documents/admins/$(request.auth.uid));
+      return adminDoc.data.isAdmin == true
+          && adminDoc.data.uid == request.auth.uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (isVerifiedSuperAdmin() || isAdminDocument());
+    }
+
+    // --------- users document shape (owner writes only) ---------
+    function validUserShape() {
+      return request.resource.data.keys().hasOnly(
+               ['id', 'email', 'isAdmin', 'isSuperAdmin',
+                'lastLoginAt', 'updatedAt', 'status'])
+          && request.resource.data.id == request.auth.uid
+          && request.resource.data.email == request.auth.token.email;
+    }
+
+    function noSelfPromotion() {
+      return request.resource.data.isAdmin == false
+          && request.resource.data.isSuperAdmin == false;
+    }
+
+    function adminFlagsUnchanged() {
+      return request.resource.data.isAdmin == resource.data.isAdmin
+          && request.resource.data.isSuperAdmin == resource.data.isSuperAdmin;
+    }
+
+    // --------- engagement counters (posts) ---------
+    function onlyCountersChanged() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['viewsCount', 'likesCount']);
+    }
+
+    // views  : +0 / +1 per write.
+    // likes  : -1 / 0 / +1 per write and never below zero.
+    // Missing fields default to 0 so legacy posts keep working.
+    function countersBounded() {
+      return request.resource.data.get('viewsCount', 0) is int
+          && request.resource.data.get('likesCount', 0) is int
+          && request.resource.data.get('viewsCount', 0)
+               >= resource.data.get('viewsCount', 0)
+          && request.resource.data.get('viewsCount', 0)
+               <= resource.data.get('viewsCount', 0) + 1
+          && request.resource.data.get('likesCount', 0)
+               >= resource.data.get('likesCount', 0) - 1
+          && request.resource.data.get('likesCount', 0)
+               <= resource.data.get('likesCount', 0) + 1
+          && request.resource.data.get('likesCount', 0) >= 0;
+    }
+
+    // ============================== posts ==============================
     match /posts/{postId} {
-      allow read, write: if true;
+      // Drafts are private; published posts are world-readable.
+      allow read: if resource.data.isPublished == true || isAdmin();
+
+      // Only administrators create or remove publications.
+      allow create, delete: if isAdmin();
+
+      // Administrators edit anything. Everyone else may only move the two
+      // public engagement counters, within bounded increments.
+      allow update: if isAdmin()
+                    || (onlyCountersChanged() && countersBounded());
     }
 
-    // Categories: public read, allow create, update, delete for testing & management
+    // ============================ categories ============================
     match /categories/{categoryId} {
-      allow read, write: if true;
+      allow read: if true;          // categories are public navigation data
+      allow write: if isAdmin();
     }
 
-    // Users collection: read and write
+    // ============================== users ==============================
     match /users/{userId} {
-      allow read, write: if true;
+      allow get:  if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();     // no client code enumerates users
+
+      // Self-provisioning on sign-up / sign-in; never with admin flags set.
+      allow create: if isAdmin()
+                    || (isOwner(userId) && validUserShape() && noSelfPromotion());
+
+      // Owners may edit their own record but may NOT change the admin flags.
+      allow update: if isAdmin()
+                    || (isOwner(userId) && validUserShape() && adminFlagsUnchanged());
+
+      allow delete: if isAdmin();
+
+      // Per-user Notification Center read markers - owner only.
+      match /notificationReads/{postId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // Per-install push tokens - owner only. The trusted sender reads across
+      // all users with the Admin SDK, which bypasses these rules.
+      match /fcmTokens/{token} {
+        allow read, write: if isOwner(userId);
+      }
     }
 
-    // Admins collection: read and write
+    // ============================== admins ==============================
     match /admins/{adminId} {
-      allow read, write: if true;
+      allow get:  if isOwner(adminId) || isAdmin();
+      allow list: if isAdmin();
+
+      // Only the verified super-admin may grant. Records must be keyed by the
+      // target's real Firebase Auth UID and explicitly marked as an admin.
+      allow create, update: if isVerifiedSuperAdmin()
+                            && request.resource.data.isAdmin == true
+                            && request.resource.data.uid == adminId;
+
+      allow delete: if isVerifiedSuperAdmin();
+    }
+
+    // =========================== notifications ===========================
+    match /notifications/{postId} {
+      allow read:  if isSignedIn();   // broadcast records
+      allow write: if false;          // trusted server-side logic only
     }
   }
 }

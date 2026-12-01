@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:http/http.dart' as http;
 import '../models/post_model.dart';
 import '../models/category_model.dart';
 import 'offline_cache_service.dart';
@@ -287,6 +291,54 @@ class AdminService {
     return _localPosts.where((p) => p.categoryId == categoryId).length;
   }
 
+  /// URL of the trusted notification sender (Cloudflare Worker).
+  ///
+  /// Supplied at build time; it is not a secret — the service-account key never
+  /// leaves the Worker:
+  ///   flutter run --dart-define=BORIIF_NOTIFY_WORKER_URL=https://WORKER.workers.dev
+  ///
+  /// When unset, publishing still succeeds and push announcements are skipped.
+  static const String _notifyWorkerUrl =
+      String.fromEnvironment('BORIIF_NOTIFY_WORKER_URL');
+
+  /// Asks the trusted sender to announce [postId] to every subscribed device.
+  ///
+  /// Nothing here is trusted: the Worker re-verifies the caller's Firebase ID
+  /// token, re-checks that they are an administrator, and independently re-reads
+  /// the post to confirm it is published before sending. This call is
+  /// best-effort — any failure leaves the post published and is only logged.
+  Future<void> _notifyTrustedSender(String postId) async {
+    if (_notifyWorkerUrl.isEmpty) {
+      print('Notice: push sender not configured (BORIIF_NOTIFY_WORKER_URL unset).');
+      return;
+    }
+
+    try {
+      final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
+      if (idToken == null || idToken.isEmpty) {
+        print('Notice: no administrator ID token available; skipping push.');
+        return;
+      }
+
+      final response = await http.post(
+        Uri.parse(_notifyWorkerUrl),
+        headers: {
+          'Authorization': 'Bearer $idToken',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({'postId': postId}),
+      );
+
+      if (response.statusCode == 200) {
+        print('✓ Push announcement dispatched for post $postId.');
+      } else {
+        print('Notice: push sender returned ${response.statusCode} for post $postId.');
+      }
+    } catch (e) {
+      print('Notice: could not reach the push sender ($e). Post remains published.');
+    }
+  }
+
   /// Publish a post
   Future<void> publishPost(String postId) async {
     final idx = _localPosts.indexWhere((p) => p.id == postId);
@@ -308,6 +360,8 @@ class AdminService {
           'publishedAt': Timestamp.now(),
           'updatedAt': Timestamp.now(),
         });
+        // Only announce once the post is really published server-side.
+        await _notifyTrustedSender(postId);
       }
       print('✓ Post published: $postId');
     } catch (e) {
@@ -341,7 +395,72 @@ class AdminService {
     }
   }
 
-  /// Verify if user has admin access
+  /// Canonical shape of an `/admins` record.
+  ///
+  /// The document MUST be keyed by the administrator's real Firebase Auth UID
+  /// and the stored `uid` field MUST equal that key: the security rules enforce
+  /// `request.resource.data.uid == adminId` so a record can never be created
+  /// for (or claimed by) anyone else.
+  static Map<String, dynamic> buildAdminRecord({
+    required String uid,
+    required String email,
+    bool isSuperAdmin = false,
+    String? grantedBy,
+  }) {
+    return <String, dynamic>{
+      'uid': uid,
+      'email': email.trim().toLowerCase(),
+      'isAdmin': true,
+      'isSuperAdmin': isSuperAdmin,
+      'grantedAt': Timestamp.now(),
+      if (grantedBy != null && grantedBy.isNotEmpty) 'grantedBy': grantedBy,
+    };
+  }
+
+  /// Authoritative `/admins` bootstrap record for the verified super-admin's
+  /// own sign-in.
+  ///
+  /// Idempotent by construction: the document is keyed by the caller's real
+  /// Firebase Auth UID and written with `merge: true`, so repeated sign-ins
+  /// never duplicate the document or overwrite unrelated fields. `grantedAt` is
+  /// only written when the record is first created (preserving the original
+  /// grant timestamp); every sign-in refreshes `lastLoginAt`.
+  static Map<String, dynamic> buildSuperAdminBootstrapRecord({
+    required String uid,
+    required String email,
+    required bool isNew,
+  }) {
+    return <String, dynamic>{
+      'uid': uid,
+      'email': email.trim().toLowerCase(),
+      'isAdmin': true,
+      'isSuperAdmin': true,
+      'lastLoginAt': Timestamp.now(),
+      if (isNew) 'grantedAt': Timestamp.now(),
+    };
+  }
+
+  /// Independent outcomes of the sign-in bootstrap, for logging and tests.
+  ///
+  /// The authoritative admin step is kept separate from the profile step so a
+  /// profile failure can never mask whether admin provisioning succeeded.
+  /// `adminSucceeded` is null when no admin record was attempted.
+  static Map<String, Object?> buildBootstrapReport({
+    required bool isSuperAdmin,
+    required bool? adminSucceeded,
+    required bool profileSucceeded,
+  }) {
+    return <String, Object?>{
+      'adminAttempted': isSuperAdmin,
+      'adminSucceeded': isSuperAdmin ? adminSucceeded : null,
+      'profileSucceeded': profileSucceeded,
+    };
+  }
+
+  /// Verify if user has admin access.
+  ///
+  /// Mirrors the Firestore rule: the record must exist, be flagged
+  /// `isAdmin == true` and carry the caller's own UID.
   Future<bool> verifyAdminAccess(String userId) async {
     try {
       final firestore = _firestore;
@@ -351,11 +470,71 @@ class AdminService {
           .collection(_adminsCollection)
           .doc(userId)
           .get();
-      return doc.exists && (doc.data()?['isAdmin'] as bool? ?? false);
+      if (!doc.exists) return false;
+      final data = doc.data();
+      return data != null && data['isAdmin'] == true && data['uid'] == userId;
     } catch (e) {
       print('Notice verifying admin access: $e');
       return false;
     }
+  }
+
+  /// List all administrator records (super-admin only per the security rules).
+  ///
+  /// Every entry is normalised to `{uid, email, isAdmin, isSuperAdmin}` with the
+  /// real Firebase Auth UID as the key.
+  Future<List<Map<String, dynamic>>> fetchAllAdmins() async {
+    try {
+      final firestore = _firestore;
+      if (firestore == null) return const [];
+
+      final snapshot = await firestore.collection(_adminsCollection).get();
+      return snapshot.docs
+          .map((doc) => <String, dynamic>{'uid': doc.id, ...doc.data()})
+          .toList();
+    } catch (e) {
+      print('Notice fetching administrators: $e');
+      return const [];
+    }
+  }
+
+  /// Resolve an administrator's real Firebase Auth UID from their email.
+  ///
+  /// Records are provisioned by the super-admin and always carry both `uid` and
+  /// `email`. Returns null when no matching record exists.
+  Future<String?> findAdminUidByEmail(String email) async {
+    try {
+      final firestore = _firestore;
+      if (firestore == null) return null;
+
+      final snapshot = await firestore
+          .collection(_adminsCollection)
+          .where('email', isEqualTo: email.trim().toLowerCase())
+          .limit(1)
+          .get();
+      if (snapshot.docs.isNotEmpty) {
+        final doc = snapshot.docs.first;
+        return (doc.data()['uid'] as String?) ?? doc.id;
+      }
+    } catch (e) {
+      print('Notice resolving administrator UID: $e');
+    }
+    return null;
+  }
+
+  /// Whether a revocation attempt is allowed to update local/UI state.
+  ///
+  /// Both conditions must hold: the target's real Auth UID must have been
+  /// resolved, and the authoritative `/admins/{uid}` delete must have
+  /// succeeded. When either fails the administrator record is preserved and no
+  /// success may be reported.
+  static bool revocationSucceeded({
+    required String? resolvedUid,
+    required bool deleteSucceeded,
+  }) {
+    return resolvedUid != null &&
+        resolvedUid.isNotEmpty &&
+        deleteSucceeded;
   }
 
   /// Create a new post - saves immediately to disk cache AND Firestore
@@ -608,36 +787,45 @@ class AdminService {
     }
   }
 
-  /// Grant admin access to a user
-  Future<void> grantAdminAccess(String userId, String email) async {
+  /// Grant admin access to a user (keyed by their real Firebase Auth UID).
+  ///
+  /// Returns true only when the `/admins/{uid}` record was written.
+  Future<bool> grantAdminAccess(String userId, String email) async {
     try {
       final firestore = _firestore;
-      if (firestore != null) {
-        await firestore.collection(_adminsCollection).doc(userId).set({
-          'email': email,
-          'isAdmin': true,
-          'grantedAt': Timestamp.now(),
-        });
-      }
+      if (firestore == null) return false;
+
+      await firestore
+          .collection(_adminsCollection)
+          .doc(userId)
+          .set(buildAdminRecord(uid: userId, email: email));
       print('✓ Admin access granted to: $email');
+      return true;
     } catch (e) {
       print('Notice granting admin access: $e');
+      return false;
     }
   }
 
-  /// Revoke admin access
-  Future<void> revokeAdminAccess(String userId) async {
+  /// Revoke admin access by deleting the `/admins/{uid}` record.
+  ///
+  /// The security rules read this document live on every request, so once it is
+  /// gone the administrator's Firestore privileges are removed immediately.
+  /// Returns true only when the delete succeeded.
+  Future<bool> revokeAdminAccess(String userId) async {
     try {
       final firestore = _firestore;
-      if (firestore != null) {
-        await firestore
-            .collection(_adminsCollection)
-            .doc(userId)
-            .delete();
-      }
+      if (firestore == null) return false;
+
+      await firestore
+          .collection(_adminsCollection)
+          .doc(userId)
+          .delete();
       print('✓ Admin access revoked');
+      return true;
     } catch (e) {
       print('Notice revoking admin access: $e');
+      return false;
     }
   }
 }

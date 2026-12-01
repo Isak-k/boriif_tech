@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
+import '../core/theme/boriif_colors.dart';
 import '../models/post_model.dart';
 import '../core/routing/app_router.dart';
 import 'cached_app_image.dart';
@@ -205,10 +206,10 @@ class _RecentPostsMarqueeWidgetState extends State<RecentPostsMarqueeWidget> {
                 ),
               ),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 'Recent Posts',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: BoriifColors.of(context).textPrimary,
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
                   letterSpacing: 0.3,
@@ -269,6 +270,7 @@ class _RecentPostsMarqueeWidgetState extends State<RecentPostsMarqueeWidget> {
   }
 
   Widget _buildRecentCard(BuildContext context, Post post) {
+    final colors = BoriifColors.of(context);
     return Container(
       width: _cardWidth,
       margin: const EdgeInsets.symmetric(
@@ -276,7 +278,7 @@ class _RecentPostsMarqueeWidgetState extends State<RecentPostsMarqueeWidget> {
         vertical: 4,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFF101622),
+        color: colors.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: AppColors.cyan.withValues(alpha: 0.25),
@@ -364,8 +366,8 @@ class _RecentPostsMarqueeWidgetState extends State<RecentPostsMarqueeWidget> {
                         post.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: colors.textPrimary,
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
                         ),

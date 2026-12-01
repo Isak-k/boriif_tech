@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/boriif_colors.dart';
 import '../../../providers/admin_provider.dart';
 import '../../../providers/post_provider.dart';
 import '../../../providers/category_provider.dart';
@@ -189,11 +190,12 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
   }
 
   void _showQuickAddCategoryDialog() {
+    final colors = BoriifColors.of(context);
     final catNameController = TextEditingController();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: colors.dialogSurface,
         title: const Text('Add New Category'),
         content: TextField(
           controller: catNameController,
@@ -376,6 +378,7 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
   }
 
   Widget _buildPreviewImage() {
+    final colors = BoriifColors.of(context);
     if (_selectedImage != null) {
       return Image.file(
         _selectedImage!,
@@ -389,8 +392,8 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
           return Image.memory(
             base64Decode(base64String),
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Center(
-              child: Icon(Icons.broken_image, color: Colors.white70, size: 40),
+            errorBuilder: (_, __, ___) => Center(
+              child: Icon(Icons.broken_image, color: colors.textSecondary, size: 40),
             ),
           );
         } catch (_) {}
@@ -398,8 +401,8 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
       return Image.network(
         _uploadedImageUrl!,
         fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => const Center(
-          child: Icon(Icons.broken_image, color: Colors.white70, size: 40),
+        errorBuilder: (_, __, ___) => Center(
+          child: Icon(Icons.broken_image, color: colors.textSecondary, size: 40),
         ),
       );
     }
@@ -407,6 +410,7 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
   }
 
   Widget _buildImageSection(AdminProvider admin) {
+    final colors = BoriifColors.of(context);
     final hasImage = _selectedImage != null ||
         (_uploadedImageUrl != null && _uploadedImageUrl!.isNotEmpty);
 
@@ -425,11 +429,11 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
             width: double.infinity,
             decoration: BoxDecoration(
               border: Border.all(
-                color: hasImage ? AppColors.cyan : AppColors.textSecondary.withValues(alpha: 0.4),
+                color: hasImage ? AppColors.cyan : colors.textSecondary.withValues(alpha: 0.4),
                 width: 1.5,
               ),
               borderRadius: BorderRadius.circular(10),
-              color: AppColors.surface.withValues(alpha: 0.6),
+              color: colors.surface.withValues(alpha: 0.6),
             ),
             child: hasImage
                 ? Stack(
@@ -456,9 +460,9 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
                               color: AppColors.error,
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.close,
-                              color: Colors.white,
+                              color: colors.textPrimary,
                               size: 18,
                             ),
                           ),
@@ -487,7 +491,7 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
                       Text(
                         'Direct Cloudinary upload & offline device cache',
                         style: TextStyle(
-                          color: AppColors.textSecondary.withValues(alpha: 0.7),
+                          color: colors.textSecondary.withValues(alpha: 0.7),
                           fontSize: 11,
                         ),
                       ),
@@ -566,6 +570,7 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
   }
 
   Widget _buildCategoryDropdown(AdminProvider admin) {
+    final colors = BoriifColors.of(context);
     // Collect all available categories (from admin + category provider)
     final categories = admin.categories;
 
@@ -601,10 +606,10 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
               children: [
                 const Icon(Icons.info_outline, color: AppColors.cyan, size: 18),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
                     'No categories exist yet. Click "+ Add Category" to create one!',
-                    style: TextStyle(fontSize: 12, color: Colors.white),
+                    style: TextStyle(fontSize: 12, color: colors.textPrimary),
                   ),
                 ),
               ],
@@ -638,6 +643,7 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
   }
 
   Widget _buildPublishToggle() {
+    final colors = BoriifColors.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -645,7 +651,7 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
-            border: Border.all(color: AppColors.textSecondary.withValues(alpha: 0.5)),
+            border: Border.all(color: colors.textSecondary.withValues(alpha: 0.5)),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Row(
@@ -666,7 +672,7 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
                       'Published (Visible to all)',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: !_isDraft ? Colors.black : AppColors.textSecondary,
+                        color: !_isDraft ? Colors.black : colors.textSecondary,
                         fontWeight: FontWeight.bold,
                         fontSize: 13,
                       ),
@@ -690,7 +696,7 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
                       'Draft (Admin only)',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: _isDraft ? Colors.white : AppColors.textSecondary,
+                        color: _isDraft ? colors.textPrimary : colors.textSecondary,
                         fontWeight: FontWeight.bold,
                         fontSize: 13,
                       ),

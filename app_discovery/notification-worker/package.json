@@ -1,0 +1,16 @@
+{
+  "name": "boriif-notification-sender",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Trusted Cloudflare Worker that turns published Boriif Tech posts into FCM push notifications.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0",
+    "typescript": "^5.5.0"
+  }
+}

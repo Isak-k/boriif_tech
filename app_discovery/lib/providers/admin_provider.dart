@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart' hide Category;
 import '../services/admin_service.dart';
+import '../services/auth_service.dart';
 import '../services/storage_service.dart';
 import '../models/post_model.dart';
 import '../models/category_model.dart';
-import '../core/constants/admin_constants.dart';
 
 /// Time range used to filter the admin dashboard analytics.
 enum AnalyticsRange { all, day, week, month, year }
@@ -47,6 +47,7 @@ extension AnalyticsRangeExt on AnalyticsRange {
 /// Provider for admin-only operations
 class AdminProvider extends ChangeNotifier {
   final AdminService _adminService = AdminService();
+  final AuthService _authService = AuthService();
   final StorageService _storageService = StorageService();
 
   bool _isLoading = false;
@@ -76,34 +77,23 @@ class AdminProvider extends ChangeNotifier {
   List<Post> get recentPosts => _recentPosts;
   AnalyticsRange get analyticsRange => _analyticsRange;
 
-  /// Set admin access explicitly
-  void setAdminAccess(bool value) {
-    _hasAdminAccess = value;
-    notifyListeners();
-  }
-
-  /// Verify admin access
-  Future<bool> verifyAdminAccess(String userId, [String? email]) async {
-    if (email != null && AdminConstants.isAdminEmail(email)) {
-      _hasAdminAccess = true;
-      notifyListeners();
-      return true;
-    }
+  /// Re-verify administrator access against the authoritative sources.
+  ///
+  /// Delegates to the rules-aligned check (verified super-admin email or a live
+  /// `admins/{uid}` record). There is no local-list or local-credential
+  /// shortcut: `_hasAdminAccess` can only become true for an account the
+  /// Firestore rules would also accept. If a revoked administrator's
+  /// `admins/{uid}` record has been deleted, this returns false and their
+  /// client-side access is withdrawn.
+  Future<bool> verifyAdminAccess() async {
     try {
-      _hasAdminAccess = await _adminService.verifyAdminAccess(userId);
-      notifyListeners();
-      return _hasAdminAccess;
+      _hasAdminAccess = await _authService.isCurrentUserAdmin();
     } catch (e) {
-      if (email != null && AdminConstants.isAdminEmail(email)) {
-        _hasAdminAccess = true;
-        notifyListeners();
-        return true;
-      }
       _errorMessage = e.toString();
       _hasAdminAccess = false;
-      notifyListeners();
-      return false;
     }
+    notifyListeners();
+    return _hasAdminAccess;
   }
 
   /// Load dashboard statistics for the currently selected analytics range.

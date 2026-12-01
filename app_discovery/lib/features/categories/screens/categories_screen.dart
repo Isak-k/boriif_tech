@@ -6,8 +6,10 @@ import '../../../widgets/loading_indicator_widget.dart';
 import '../../../widgets/empty_state_widget.dart';
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/boriif_colors.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../providers/category_provider.dart';
+import '../../../providers/notification_provider.dart';
 import '../../../providers/settings_provider.dart';
 
 class CategoriesScreen extends StatefulWidget {
@@ -45,6 +47,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           backgroundColor: Colors.transparent,
           appBar: AppBarWidget(
             title: AppStrings.get('categories', 'categories', lang),
+            onNotificationPressed: () {
+              Navigator.pushNamed(context, AppRouter.notificationCenter);
+            },
+            notificationCount:
+                context.select((NotificationProvider n) => n.unreadCount),
             onProfilePressed: () {
               Navigator.pushNamed(context, AppRouter.profile);
             },
@@ -84,7 +91,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
               return RefreshIndicator(
                 onRefresh: () => categoryProvider.fetchCategories(),
-                child: GridView.builder(
+                child: Builder(
+                  builder: (context) {
+                    final colors = BoriifColors.of(context);
+                    return GridView.builder(
                   padding: const EdgeInsets.all(16),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
@@ -102,7 +112,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         borderRadius: BorderRadius.circular(16),
                         side: isAll
                             ? const BorderSide(color: AppColors.cyan, width: 1.5)
-                            : BorderSide(color: AppColors.border.withValues(alpha: 0.5), width: 1),
+                            : BorderSide(color: colors.border.withValues(alpha: 0.5), width: 1),
                       ),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(16),
@@ -128,7 +138,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                 isAll ? 'All Posts' : category.name,
                                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                   fontWeight: isAll ? FontWeight.bold : FontWeight.w600,
-                                  color: isAll ? AppColors.cyan : Colors.white,
+                                  color: isAll ? AppColors.cyan : colors.textPrimary,
                                 ),
                                 textAlign: TextAlign.center,
                                 maxLines: 2,
@@ -138,13 +148,15 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                               Text(
                                 '$postCount posts',
                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: isAll ? Colors.white70 : AppColors.textSecondary,
+                                  color: colors.textSecondary,
                                 ),
                               ),
                             ],
                           ),
                         ),
                       ),
+                    );
+                  },
                     );
                   },
                 ),

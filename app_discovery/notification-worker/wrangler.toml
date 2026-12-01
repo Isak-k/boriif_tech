@@ -1,0 +1,25 @@
+name = "boriif-notification-sender"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+# Non-secret configuration only. Safe to commit.
+[vars]
+FIREBASE_PROJECT_ID = "borif-tech"
+SUPER_ADMIN_EMAIL = "hisakkedi@gmail.com"
+
+# ---------------------------------------------------------------------------
+# SECRETS - DO NOT COMMIT
+# ---------------------------------------------------------------------------
+# FIREBASE_CLIENT_EMAIL and FIREBASE_PRIVATE_KEY are service-account
+# credentials that grant full backend access to Firestore and FCM. They must
+# NEVER be placed in this file, in [vars], or anywhere in the repo.
+#
+# Set them once, interactively, with Wrangler (the value is sent to Cloudflare
+# and stored encrypted, it is never written to disk):
+#
+#   wrangler secret put FIREBASE_CLIENT_EMAIL
+#   wrangler secret put FIREBASE_PRIVATE_KEY
+#
+# For local development, put the same values in a file named `.dev.vars`
+# (git-ignored; see `.dev.vars.example`).
+# ---------------------------------------------------------------------------
