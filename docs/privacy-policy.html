@@ -1,364 +1,130 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="robots" content="index, follow" />
-  <meta name="theme-color" content="#071521" />
-  <title>Privacy Policy — Boriif Tech</title>
-  <meta name="description" content="Privacy Policy for the Boriif Tech application, developed by Isak Kadi. Effective December 2, 2026." />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#071521">
+  <meta name="description" content="Privacy Policy for Boriif Tech, published by Milvo Technologies.">
+  <title>Privacy Policy | Boriif Tech</title>
   <style>
-    :root {
-      --bg: #071521;
-      --surface: #101F2C;
-      --elevated: #142534;
-      --cyan: #12C9E8;
-      --text: #F1F5F9;
-      --muted: #8EA2B2;
-      --border: #1E3A4C;
-      --divider: #0D1F2D;
-    }
-    * { box-sizing: border-box; }
-    html { -webkit-text-size-adjust: 100%; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--muted);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      font-size: 16px;
-      line-height: 1.6;
-    }
-    .wrap {
-      max-width: 760px;
-      margin: 0 auto;
-      padding: 32px 20px 64px;
-    }
-    .topbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 18px;
-    }
-    .badge {
-      display: inline-block;
-      padding: 4px 12px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.5px;
-      color: var(--cyan);
-      background: rgba(18, 201, 232, 0.15);
-      border: 1px solid rgba(18, 201, 232, 0.35);
-      border-radius: 20px;
-    }
-    .effective {
-      margin-left: auto;
-      font-size: 12px;
-      color: var(--muted);
-    }
-    h1 {
-      color: var(--text);
-      font-size: 28px;
-      line-height: 1.25;
-      margin: 0 0 14px;
-    }
-    h2 {
-      color: var(--text);
-      font-size: 19px;
-      margin: 0 0 10px;
-    }
-    p { margin: 0 0 10px; }
-    a { color: var(--cyan); text-decoration: underline; word-break: break-word; }
-    a:hover { color: #0FA8C4; }
-    .callout {
-      display: flex;
-      gap: 12px;
-      align-items: flex-start;
-      background: rgba(18, 201, 232, 0.08);
-      border: 1px solid rgba(18, 201, 232, 0.35);
-      border-radius: 12px;
-      padding: 16px;
-      margin: 20px 0;
-    }
-    .callout .icon {
-      flex: 0 0 auto;
-      color: var(--cyan);
-      font-size: 20px;
-      line-height: 1.4;
-    }
-    .callout p {
-      margin: 0;
-      color: var(--text);
-      font-weight: 600;
-    }
-    hr {
-      border: none;
-      border-top: 1px solid var(--divider);
-      margin: 24px 0;
-    }
-    section { margin-bottom: 26px; }
-    .section-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-    .num {
-      flex: 0 0 auto;
-      width: 26px;
-      height: 26px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--cyan);
-      background: rgba(18, 201, 232, 0.15);
-      border: 1px solid var(--cyan);
-      border-radius: 50%;
-    }
-    ul { margin: 8px 0; padding-left: 0; list-style: none; }
-    li { position: relative; padding-left: 18px; margin-bottom: 8px; }
-    li::before {
-      content: "•";
-      position: absolute;
-      left: 0;
-      color: var(--cyan);
-    }
-    .kv { margin-top: 8px; }
-    .kv .k { color: var(--text); font-weight: 600; }
-    footer {
-      text-align: center;
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 24px;
-    }
+    :root{color-scheme:dark;--bg:#071521;--panel:#102231;--panel2:#142a3a;--text:#edf5fa;--muted:#b2c2cd;--accent:#35c7df;--line:#294253}
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+    body{margin:0;background:var(--bg);color:var(--muted);font:16px/1.72 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+    .container{width:min(900px,100% - 32px);margin:0 auto;padding:36px 0 64px}
+    header{padding:26px 28px;background:linear-gradient(135deg,#102b3c,#102231);border:1px solid var(--line);border-radius:18px;margin-bottom:24px}
+    .brand{display:inline-block;color:var(--accent);font-size:.78rem;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+    h1{color:var(--text);font-size:clamp(2rem,5vw,2.8rem);line-height:1.15;margin:12px 0}
+    .meta{font-size:.92rem;color:var(--muted)}
+    main{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(20px,4vw,36px)}
+    h2{color:var(--text);font-size:1.25rem;line-height:1.35;margin:32px 0 10px}
+    h2:first-child{margin-top:0}
+    p{margin:0 0 13px}
+    ul{padding-left:22px;margin:8px 0 16px}
+    li{padding-left:4px;margin:6px 0}
+    a{color:var(--accent);overflow-wrap:anywhere}
+    strong{color:var(--text)}
+    .notice{background:var(--panel2);border-left:4px solid var(--accent);padding:16px 18px;border-radius:8px;margin:20px 0}
+    .contact{background:var(--panel2);border:1px solid var(--line);padding:18px;border-radius:12px}
+    footer{text-align:center;font-size:.85rem;padding:22px 8px;color:#8298a7}
+    @media(max-width:560px){.container{width:min(100% - 20px,900px);padding-top:16px}header{padding:22px 20px}main{padding:20px 18px}}
   </style>
 </head>
 <body>
-  <main class="wrap">
-    <div class="topbar">
-      <span class="badge">Boriif Tech • Legal &amp; Privacy</span>
-      <span class="effective">Effective: December 2, 2026</span>
-    </div>
+  <div class="container">
+    <header>
+      <span class="brand">Milvo Technologies · Boriif Tech</span>
+      <h1>Privacy Policy</h1>
+      <div class="meta">Effective date: December 19, 2026 · Last updated: December 19, 2026</div>
+    </header>
 
-    <h1>Privacy Policy for Boriif Tech</h1>
+    <main>
+      <p>This Privacy Policy explains how <strong>Milvo Technologies</strong> ("we", "us", or "our") handles information in the Boriif Tech mobile application ("Boriif Tech" or the "App"). It describes information processed through the App, why it is used, the service providers that help operate the App, and how to contact us about privacy.</p>
 
-    <p>
-      Boriif Tech is a technology discovery application that helps you find
-      recommended apps, articles, and software. This Privacy Policy explains what
-      information is processed when you use the app, why it is processed, and the
-      choices available to you.
-    </p>
+      <div class="notice">
+        <strong>How the App works:</strong> People can browse published content without creating a personal account or entering an email address. The App automatically uses Firebase Anonymous Authentication to create an app-specific anonymous user ID for ordinary visitors. Administrator accounts are separate and are created only by an existing super-administrator.
+      </div>
 
-    <div class="callout">
-      <span class="icon" aria-hidden="true">&#128737;</span>
-      <p>
-        Boriif Tech does not intentionally collect users' personal information for
-        tracking, marketing, profiling, or selling purposes. You can browse the
-        main content of the app without submitting any personal information.
-      </p>
-    </div>
+      <h2>1. Information We Process</h2>
+      <p>The information processed depends on how you use the App.</p>
 
-    <hr />
+      <p><strong>Anonymous visitor identifiers.</strong> When an ordinary visitor uses the App, Firebase Anonymous Authentication creates an anonymous user ID. The App uses this identifier for app functions such as associating notification preferences, push-notification registration tokens, and notification-read records with that installation's anonymous app identity. This identifier is not, by itself, your name or email address.</p>
 
-    <section>
-      <div class="section-head"><span class="num">1</span><h2>Introduction</h2></div>
-      <p>
-        This Privacy Policy applies to the Boriif Tech mobile application (the
-        "App") developed by Isak Kadi. It describes how the App handles
-        information and the role of the third-party services the App relies on.
-        This policy is effective as of December 2, 2026.
-      </p>
-      <p>
-        General users can explore the App's content freely. Creating an account is
-        not required to browse, read, or use the main features of the App.
-      </p>
-    </section>
+      <p><strong>Administrator account information.</strong> Administrators sign in using accounts created by an existing super-administrator. Administrator account information may include an email address, Firebase user ID, authentication records, and the administrator's access or status information. Ordinary visitors cannot create administrator accounts or sign in to administrator features.</p>
 
-    <section>
-      <div class="section-head"><span class="num">2</span><h2>Our Privacy Commitment</h2></div>
-      <p>
-        We built Boriif Tech around a simple principle: your browsing should not
-        come at the cost of your privacy.
-      </p>
-      <p>
-        We do not intentionally collect users' personal information for tracking,
-        marketing, profiling, or selling purposes. We do not sell, rent, or trade
-        personal information.
-      </p>
-      <p>
-        At the same time, we want to be fully transparent: some technical
-        information is necessarily processed by the third-party services that
-        power the App's functionality (such as delivering content, images, ads,
-        and notifications). Those services are described in the sections below.
-      </p>
-    </section>
+      <p><strong>Push-notification information.</strong> If push notifications are enabled, Firebase Cloud Messaging may provide a registration token for the app installation. The App stores the token with information such as its enabled status, platform, and update time so that notifications can be routed to the relevant installation. Firebase may rotate or replace registration tokens.</p>
 
-    <section>
-      <div class="section-head"><span class="num">3</span><h2>Information and Technical Data Processing</h2></div>
-      <p>The App processes only what is needed to operate and improve the service. This includes:</p>
+      <p><strong>App activity and preferences.</strong> The App stores favorites and certain preferences locally on your device. Post views and likes are reflected in aggregate counters associated with published posts. The App may keep a local record to prevent repeated views from unnecessarily increasing a counter. These local records are not intended to be a public user profile.</p>
+
+      <p><strong>Images published by administrators.</strong> Authorized administrators may select and upload images from their devices when creating or editing posts. Those images are sent to Cloudinary for hosting and delivery as part of the published content. Ordinary visitors cannot submit posts or upload images through the App.</p>
+
+      <h2>2. How We Use Information</h2>
+      <p>We use information processed through the App to:</p>
       <ul>
-        <li>
-          Local preferences: your favorites, language, and theme choice are stored
-          on your own device so the App remembers them. These stay on your device
-          and are not used to identify you.
-        </li>
-        <li>
-          Content engagement: when you open a post, the App increases an aggregate
-          view counter (and a like counter when you react) stored in our cloud
-          database. These counters are not linked to your identity.
-        </li>
-        <li>
-          Duplicate-view prevention: the App keeps a small local record of the
-          posts you have recently opened so that repeated taps do not inflate
-          counts.
-        </li>
-        <li>
-          Administrator access: authorized administrators sign in through Firebase
-          Authentication to manage content. General users are never asked to sign
-          in or submit personal details.
-        </li>
+        <li>provide and maintain app functionality and display published content;</li>
+        <li>authenticate administrators and enforce administrator access;</li>
+        <li>associate notification preferences and deliver push notifications;</li>
+        <li>maintain notification-read state and prevent duplicate view counting;</li>
+        <li>store and deliver images included in administrator-published posts;</li>
+        <li>display and measure advertisements; and</li>
+        <li>protect the App, investigate technical problems, and prevent misuse.</li>
       </ul>
-    </section>
 
-    <section>
-      <div class="section-head"><span class="num">4</span><h2>Third-Party Services</h2></div>
-      <p>
-        The App integrates trusted third-party providers. Each provider may process
-        technical information necessary for it to deliver its service, in
-        accordance with its own privacy policy:
-      </p>
+      <h2>3. Firebase Services</h2>
+      <p>Boriif Tech uses Google Firebase services, including Firebase Authentication, Cloud Firestore, and Firebase Cloud Messaging. These services support anonymous visitor identifiers, administrator authentication, app data, notification preferences, and push notifications. Information sent to Firebase is processed by Google to provide the services and may also be subject to Google's own terms and privacy disclosures.</p>
+      <p>Learn more in <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener noreferrer">Firebase's privacy and security information</a> and the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>.</p>
+
+      <h2>4. Advertising and Google AdMob</h2>
+      <p>The App uses Google Mobile Ads (AdMob) to display advertisements. The advertising SDK and its partners may process information such as the Android advertising ID or other device identifiers, IP address, app interactions with ads, diagnostic information, and device or app information. An approximate location may be inferred from an IP address. The information processed can depend on your device, settings, region, consent choices, and the SDK configuration.</p>
+      <p>Advertising information may be used to provide, limit, personalize where permitted, measure, and protect advertising. You can review or change advertising and privacy controls available through your Android device and Google. The App does not use the device's precise GPS location for advertising.</p>
+      <p>For more information, see <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer">Google's advertising policies</a> and <a href="https://support.google.com/admob/answer/6128543" target="_blank" rel="noopener noreferrer">AdMob's information about data use</a>.</p>
+
+      <h2>5. Cloudinary Image Hosting</h2>
+      <p>Images selected by authorized administrators for posts are uploaded to Cloudinary so they can be stored, optimized, and delivered to App users. The image itself becomes part of the published content. Cloudinary may process technical information needed to receive, store, secure, and deliver the upload. See <a href="https://cloudinary.com/privacy" target="_blank" rel="noopener noreferrer">Cloudinary's Privacy Policy</a>.</p>
+
+      <h2>6. Cloudflare Services</h2>
+      <p>The App may communicate with a Cloudflare-hosted service for certain administrator-authorized operations, such as sending a post announcement or requesting removal of a post image. A request may include a short-lived Firebase authentication token for verification, a post or image identifier, and the notification text needed for the requested operation. The token is used to authorize the request and is not intended to be a persistent user profile. Cloudflare may process standard technical and network information when handling requests. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare's Privacy Policy</a>.</p>
+
+      <h2>7. When Information Is Shared</h2>
+      <p>We do not sell personal information. We transmit or make information available to service providers when needed to operate the App, including:</p>
       <ul>
-        <li>
-          Firebase Authentication and Firestore (Google): used to authenticate
-          administrators and to store the App's content and engagement counters in
-          a cloud database.
-        </li>
-        <li>
-          Firebase Cloud Messaging (Google): used to deliver push notifications
-          about new content. It may process a device-specific notification token so
-          messages can reach the right device.
-        </li>
-        <li>
-          Google AdMob: used to display advertisements in the App. AdMob may
-          process advertising-related information such as an advertising
-          identifier, as described in Google's policies.
-        </li>
-        <li>
-          Cloudinary: used to host and deliver post images efficiently through its
-          image CDN.
-        </li>
+        <li><strong>Google Firebase and Google Mobile Ads:</strong> authentication, database, push-notification, and advertising services;</li>
+        <li><strong>Cloudinary:</strong> hosting and delivery of administrator-uploaded post images; and</li>
+        <li><strong>Cloudflare:</strong> handling certain authenticated administrator requests.</li>
       </ul>
-      <p>
-        We encourage you to review the privacy policies of these providers to
-        understand how they handle data.
-      </p>
-    </section>
+      <p>These providers process information under their own service terms and privacy practices. Information may also be disclosed if required by law, to respond to valid legal requests, or to protect the rights, safety, and security of users and the App.</p>
 
-    <section>
-      <div class="section-head"><span class="num">5</span><h2>Advertising and Advertising Identifiers</h2></div>
-      <p>
-        The App displays advertisements through Google AdMob to keep the service
-        free. AdMob and its advertising partners may use advertising identifiers
-        (such as the Android advertising ID) and technical information to serve and
-        measure ads, subject to Google's own privacy policies.
-      </p>
-      <p>
-        Boriif Tech does not control, and does not receive, the personal information
-        that AdMob or its partners may process for advertising. You can reset or
-        limit your advertising identifier at any time through your device's
-        settings.
-      </p>
-    </section>
+      <h2>8. Data Storage, Security, and Retention</h2>
+      <p>Some preferences and cached content are stored locally on your device. Cloud-based information is stored by the relevant service providers for as long as needed to provide the App's functions, maintain security, meet operational needs, or comply with legal obligations. We do not state a single fixed retention period for every data type because retention depends on the type of information and the service involved.</p>
+      <p>We use reasonable technical and organizational measures to protect information. Network communications with the App's services use encrypted HTTPS/TLS connections where supported by those services. No method of electronic transmission or storage can be guaranteed to be completely secure.</p>
 
-    <section>
-      <div class="section-head"><span class="num">6</span><h2>Push Notifications</h2></div>
-      <p>
-        If you allow notifications, Boriif Tech uses Firebase Cloud Messaging to
-        let you know when new content is published. To do this, the App registers a
-        device-specific notification token with our notification infrastructure;
-        this token is used only to deliver notifications and may be rotated by
-        Firebase over time.
-      </p>
-      <p>
-        You remain in control of notifications. You can turn them off or manage
-        them at any time through your device's notification settings.
-      </p>
-    </section>
+      <h2>9. Data Requests and Administrator Accounts</h2>
+      <p>Ordinary visitors do not register for a conventional account. The anonymous Firebase identifier is generated automatically to support App functionality. Administrator accounts are provisioned by a super-administrator; the App does not provide public self-registration.</p>
+      <p>If you have a privacy question or want to request access to, correction of, or deletion of information associated with your use of Boriif Tech, contact us using the email below. We may ask for information reasonably necessary to verify the request and locate the relevant records. Because anonymous visitor identifiers are not linked to an email address by default, an email address alone may not be sufficient to identify a particular anonymous installation.</p>
+      <p>When an administrator's access is ended, published posts may remain available so that the App's public content continues to work. We will assess requests concerning personal information associated with an administrator separately from the public content itself. Certain records may need to be retained where required for security, legal, or legitimate operational reasons.</p>
 
-    <section>
-      <div class="section-head"><span class="num">7</span><h2>Data Sharing and Selling</h2></div>
-      <p>
-        We do not sell, rent, or trade users' personal information. We do not share
-        personal information with third parties except the service providers
-        described above, and only as necessary to operate the App, or where
-        required by applicable law.
-      </p>
-      <p>
-        Third-party providers may independently process technical information
-        necessary for the services they supply to function.
-      </p>
-    </section>
+      <h2>10. Children's Privacy</h2>
+      <p>Boriif Tech is intended for a general audience and is not designed or directed to children under 13. We do not knowingly ask children under 13 to provide personal information. If you believe a child has provided personal information through the App, contact us so we can review the matter and take appropriate steps.</p>
 
-    <section>
-      <div class="section-head"><span class="num">8</span><h2>Data Security</h2></div>
-      <p>
-        We take reasonable measures to protect the information the App handles.
-        Data sent to our cloud providers (such as Firebase and Cloudinary) is
-        transmitted over secure HTTPS connections, and content management access is
-        restricted to authenticated administrators.
-      </p>
-      <p>
-        Please note that no method of transmission or storage is completely secure.
-        The App is designed to collect as little as possible, which reduces the
-        data that could ever be at risk.
-      </p>
-    </section>
+      <h2>11. Permissions and Device Features</h2>
+      <p>The App uses network access to communicate with its services and may request permission to send notifications. Authorized administrators can select images using the device's system photo picker. The App does not request access to precise GPS location, contacts, or the microphone for its core features. Advertising services may infer approximate location from network information such as an IP address, as described above.</p>
 
-    <section>
-      <div class="section-head"><span class="num">9</span><h2>Children's Privacy</h2></div>
-      <p>
-        Boriif Tech is intended for a general audience interested in technology. It
-        is not directed to children under the age of 13, and we do not knowingly
-        collect personal information from children. If you believe a child has
-        provided personal information, please contact us so we can take appropriate
-        action.
-      </p>
-    </section>
+      <h2>12. Third-Party Websites</h2>
+      <p>The App may contain links to external websites or services. Those websites are not controlled by Milvo Technologies and have their own privacy policies. Review the relevant policy before providing information to an external service.</p>
 
-    <section>
-      <div class="section-head"><span class="num">10</span><h2>External Websites and Links</h2></div>
-      <p>
-        The App includes links to external websites, such as a developer's official
-        site, a download page, or an app store listing. These websites are operated
-        by third parties and have their own privacy policies.
-      </p>
-      <p>
-        We are not responsible for the content or privacy practices of external
-        sites. We encourage you to review the privacy policy of any website you
-        visit before providing information to it.
-      </p>
-    </section>
+      <h2>13. Changes to This Policy</h2>
+      <p>We may update this Privacy Policy when the App, its service providers, or applicable requirements change. We will update the effective date at the top of this page when we publish a revision. Please review this page periodically.</p>
 
-    <section>
-      <div class="section-head"><span class="num">11</span><h2>Changes to This Privacy Policy</h2></div>
-      <p>
-        We may update this Privacy Policy from time to time to reflect changes to
-        the App or to legal requirements. When we do, we will update the effective
-        date shown at the top of this page. We encourage you to review this policy
-        periodically.
-      </p>
-    </section>
-
-    <section>
-      <div class="section-head"><span class="num">12</span><h2>Contact Information</h2></div>
-      <p>
-        If you have questions, feedback, or concerns about this Privacy Policy or
-        the App's data practices, please contact us:
-      </p>
-      <p class="kv"><span class="k">Application:</span> Boriif Tech</p>
-      <p class="kv"><span class="k">Developer:</span> Isak Kadi</p>
-      <p class="kv"><span class="k">Email:</span> <a href="mailto:hisakkedi@gmail.com">hisakkedi@gmail.com</a></p>
-      <p>We appreciate your trust in Boriif Tech.</p>
-    </section>
-
-    <footer>© 2026 Boriif Tech. All rights reserved.</footer>
-  </main>
+      <h2>14. Contact Us</h2>
+      <div class="contact">
+        <p><strong>App:</strong> Boriif Tech</p>
+        <p><strong>Developer:</strong> Milvo Technologies</p>
+        <p><strong>Privacy contact:</strong> <a href="mailto:developercontactinformation@gmail.com">developercontactinformation@gmail.com</a></p>
+        <p>If you have a question or privacy request, email us with “Boriif Tech Privacy Request” in the subject line. Do not send passwords, authentication codes, or other secrets.</p>
+      </div>
+    </main>
+    <footer>© 2026 Milvo Technologies. Boriif Tech.</footer>
+  </div>
 </body>
 </html>
