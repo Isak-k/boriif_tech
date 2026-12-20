@@ -102,6 +102,57 @@ void main() {
       expect(post.likesCount, 5);
       expect(post.viewsCount, 10);
     });
+
+    test('withoutImage clears the image fields and preserves every other field', () {
+      final now = DateTime.now();
+      final post = Post(
+        id: 'post_img',
+        code: 'IMG123',
+        title: 'With Image',
+        shortDescription: 'Short',
+        description: 'Long description',
+        imageUrl: 'https://res.cloudinary.com/demo/image/upload/v1/posts/x.jpg',
+        imagePath: 'posts/x',
+        postType: 'app',
+        categoryId: 'cat_apps',
+        playStoreUrl: 'https://play.google.com/store/apps/details?id=x',
+        externalUrl: 'https://example.com',
+        isPublished: true,
+        createdAt: now,
+        updatedAt: now,
+        publishedAt: now,
+        viewsCount: 7,
+        likesCount: 3,
+        isFavorite: true,
+      );
+
+      final cleared = post.withoutImage();
+
+      // The image reference is gone...
+      expect(cleared.imageUrl, isNull);
+      expect(cleared.imagePath, isNull);
+      // ...while the post and all of its other content are preserved.
+      expect(cleared.id, post.id);
+      expect(cleared.code, post.code);
+      expect(cleared.title, post.title);
+      expect(cleared.shortDescription, post.shortDescription);
+      expect(cleared.description, post.description);
+      expect(cleared.postType, post.postType);
+      expect(cleared.categoryId, post.categoryId);
+      expect(cleared.playStoreUrl, post.playStoreUrl);
+      expect(cleared.externalUrl, post.externalUrl);
+      expect(cleared.isPublished, post.isPublished);
+      expect(cleared.createdAt, post.createdAt);
+      expect(cleared.updatedAt, post.updatedAt);
+      expect(cleared.publishedAt, post.publishedAt);
+      expect(cleared.viewsCount, post.viewsCount);
+      expect(cleared.likesCount, post.likesCount);
+      expect(cleared.isFavorite, post.isFavorite);
+
+      // The original instance is never mutated.
+      expect(post.imageUrl, isNotNull);
+      expect(post.imagePath, isNotNull);
+    });
   });
 
   group('User Model Tests', () {
@@ -389,7 +440,13 @@ void main() {
 
       expect(first.length >= 20, true);
       expect(first == second, false);
-      expect(first.contains('@'), false);
+      // The password is drawn only from the intended alphanumeric + symbol
+      // alphabet. NOTE: '@' is intentionally part of that alphabet, so the
+      // previous "must not contain '@'" assertion contradicted production
+      // behaviour and failed randomly whenever an '@' was drawn (~1 in 9 runs).
+      final allowed = RegExp(r'^[A-Za-z0-9!@#%^&*\-_]+$');
+      expect(allowed.hasMatch(first), isTrue);
+      expect(allowed.hasMatch(second), isTrue);
     });
 
     test('legacy: users/{uid}.isAdmin is not an input to authorization', () {
@@ -571,6 +628,42 @@ void main() {
       await guard.run('uid-1', action);
 
       expect(runs, 2);
+    });
+
+    // Regression: a single "Save & Publish" action could reach createPost more
+    // than once (fast double-tap before the button disables, or a retried
+    // callback). Duplicate submissions for the same form share ONE idempotency
+    // key, so the guard must collapse them into a single create and hand every
+    // caller the same resulting post id.
+    test('duplicate submissions under one idempotency key create only one post', () async {
+      final guard = InFlightGuard();
+      var creates = 0;
+
+      Future<String> create() async {
+        creates++;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        return 'post-123';
+      }
+
+      final ids = await Future.wait([
+        guard.runValue<String>('submission-abc', create),
+        guard.runValue<String>('submission-abc', create),
+      ]);
+
+      expect(creates, 1, reason: 'a duplicate submission must not write twice');
+      expect(ids, ['post-123', 'post-123']);
+      expect(guard.isRunning('submission-abc'), false);
+    });
+
+    test('runValue returns the action result and releases the slot afterwards', () async {
+      final guard = InFlightGuard();
+      final value = await guard.runValue<int>('k', () async => 7);
+      expect(value, 7);
+      expect(guard.isRunning('k'), false);
+
+      // A genuinely new submission after completion runs again.
+      final again = await guard.runValue<int>('k', () async => 8);
+      expect(again, 8);
     });
   });
 

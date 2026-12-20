@@ -11,8 +11,10 @@ import 'category_management_screen.dart';
 import 'create_edit_post_screen.dart';
 import 'admin_management_screen.dart';
 import '../../../core/constants/admin_constants.dart';
+import '../../../core/routing/app_router.dart';
 import '../../../services/cache_service.dart';
 import '../../../services/cloudinary_service.dart';
+import '../../../services/account_deletion_service.dart';
 
 enum AdminSection {
   dashboard,
@@ -265,8 +267,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         MaterialPageRoute(builder: (_) => const CreateEditPostScreen()),
                       );
                       if (result == true && mounted) {
-                        context.read<AdminProvider>().fetchAllPosts();
-                        SnackbarHelper.showSuccess(context, 'Post created successfully');
+                        final admin = context.read<AdminProvider>();
+                        await admin.fetchAllPosts();
+                        final pushWarning = admin.pushWarning;
+                        if (mounted) {
+                          if (pushWarning != null) {
+                            SnackbarHelper.showError(context, pushWarning);
+                          } else {
+                            SnackbarHelper.showSuccess(
+                                context, 'Post created successfully');
+                          }
+                        }
                       }
                     },
                   ),
@@ -1020,10 +1031,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     minimumSize: const Size(60, 32),
                   ),
                   onPressed: () async {
-                    await CacheService.clearCache();
+                    final result = await CacheService.clearCache();
                     await _loadCacheSize();
-                    if (context.mounted) {
-                      SnackbarHelper.showSuccess(context, 'Device cache purged successfully');
+                    if (!context.mounted) return;
+
+                    if (result.hadFailures) {
+                      SnackbarHelper.showError(
+                        context,
+                        'Cleared ${CacheService.formatBytes(result.bytesDeleted)}; '
+                        '${result.failedDeletions} item(s) could not be removed',
+                      );
+                    } else {
+                      SnackbarHelper.showSuccess(
+                        context,
+                        'Device cache purged successfully '
+                        '(${CacheService.formatBytes(result.bytesDeleted)} freed)',
+                      );
                     }
                   },
                   child: const Text('Clear', style: TextStyle(fontSize: 12)),
@@ -1035,7 +1058,73 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
         const SizedBox(height: 24),
 
-        // Prominent Setting Logout Button
+        // ── Delete My Account ──────────────────────────────────────────────
+        // Visible to all administrators (non-super-admins only; the super-admin
+        // account cannot be self-deleted through the app). This satisfies
+        // Google Play's account deletion requirement: a discoverable in-app path
+        // for the account holder to initiate deletion.
+        if (!isSuper) ...[
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.delete_forever_rounded, color: AppColors.error, size: 22),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Delete My Account',
+                        style: TextStyle(
+                          color: AppColors.error,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Permanently removes your administrator account and all associated data. '
+                    'Published posts are not affected. This action cannot be undone.',
+                    style: TextStyle(color: colors.textSecondary, fontSize: 12),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.error,
+                        side: const BorderSide(color: AppColors.error),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      icon: const Icon(Icons.delete_forever_rounded, size: 18),
+                      label: const Text(
+                        'Delete My Account',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      ),
+                      onPressed: () => _showDeleteAccountDialog(context, auth, activeEmail),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+
+        // ── Session Control / Sign-out ─────────────────────────────────────
+
         Container(
           width: double.infinity,
           decoration: BoxDecoration(
@@ -1094,6 +1183,175 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
         const SizedBox(height: 30),
       ],
+    );
+  }
+
+  void _showDeleteAccountDialog(
+    BuildContext context,
+    AuthProvider auth,
+    String activeEmail,
+  ) {
+    final colors = BoriifColors.of(context);
+    final passwordController = TextEditingController();
+    bool isObscured = true;
+    bool isDeleting = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: colors.dialogSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: AppColors.error, width: 1.5),
+          ),
+          title: Row(
+            children: [
+              const Icon(Icons.warning_amber_rounded, color: AppColors.error),
+              const SizedBox(width: 10),
+              Text(
+                'Delete My Account',
+                style: TextStyle(color: AppColors.error, fontSize: 16),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+                ),
+                child: Text(
+                  'This permanently deletes your administrator account '
+                  'and all associated records. Published posts are not affected. '
+                  'This cannot be undone.',
+                  style: TextStyle(
+                    color: colors.textPrimary,
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Enter your password to confirm:',
+                style: TextStyle(
+                  color: colors.textSecondary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: passwordController,
+                obscureText: isObscured,
+                enabled: !isDeleting,
+                decoration: InputDecoration(
+                  labelText: 'Current Password',
+                  hintText: 'Enter your admin password',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    icon: Icon(isObscured ? Icons.visibility : Icons.visibility_off),
+                    onPressed: () => setDialogState(() => isObscured = !isObscured),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: isDeleting ? null : () => Navigator.pop(dialogContext),
+              child: Text('Cancel', style: TextStyle(color: colors.textSecondary)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.error,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: isDeleting
+                  ? null
+                  : () async {
+                      final password = passwordController.text;
+                      if (password.isEmpty) {
+                        SnackbarHelper.showError(
+                          dialogContext,
+                          'Please enter your password to confirm deletion.',
+                        );
+                        return;
+                      }
+
+                      setDialogState(() => isDeleting = true);
+
+                      // 1. Re-authenticate to get a fresh credential.
+                      final reAuthError = await AccountDeletionService.reauthenticateAdmin(
+                        email: activeEmail,
+                        password: password,
+                      );
+
+                      if (reAuthError != null) {
+                        setDialogState(() => isDeleting = false);
+                        if (dialogContext.mounted) {
+                          SnackbarHelper.showError(dialogContext, reAuthError);
+                        }
+                        return;
+                      }
+
+                      // 2. Dispatch deletion to the Worker backend.
+                      final service = AccountDeletionService();
+                      final result = await service.deleteOwnAccount();
+
+                      if (!dialogContext.mounted) return;
+                      Navigator.pop(dialogContext);
+
+                      if (!result.success) {
+                        if (context.mounted) {
+                          SnackbarHelper.showError(
+                            context,
+                            result.errorMessage ?? 'Account deletion failed. Please try again.',
+                          );
+                        }
+                        return;
+                      }
+
+                      // 3. Sign out the now-deleted local session.
+                      await auth.signOut();
+
+                      if (context.mounted) {
+                        // Navigate to admin login — the app root handles
+                        // anonymous visitor mode automatically.
+                        Navigator.of(context).pushNamedAndRemoveUntil(
+                          AppRouter.adminLogin,
+                          (route) => false,
+                        );
+                        SnackbarHelper.showSuccess(
+                          context,
+                          'Your account has been permanently deleted.',
+                        );
+                      }
+                    },
+              child: isDeleting
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text(
+                      'Delete Account',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

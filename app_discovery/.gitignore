@@ -43,3 +43,10 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Release signing material — never commit credentials or keystores.
+# (android/.gitignore also ignores these inside the Android project.)
+/android/key.properties
+/android/**/key.properties
+*.jks
+*.keystore

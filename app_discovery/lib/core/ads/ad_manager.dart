@@ -20,6 +20,11 @@ class AdManager {
 
   bool _initialized = false;
 
+  /// The shared initialization future. Because ads are started after the first
+  /// frame, ad widgets await [_initFuture] before requesting an ad so the SDK is
+  /// guaranteed to be ready even if the widget mounts first.
+  Future<void>? _initFuture;
+
   /// Whether ads are supported on the current platform/build configuration.
   bool get isSupported => AdConfig.isEnabled;
 
@@ -28,9 +33,14 @@ class AdManager {
   final Map<String, Future<NativeAd?>> _nativeAdCache =
       <String, Future<NativeAd?>>{};
 
-  /// Initializes the Mobile Ads SDK exactly once. Safe to call repeatedly and
-  /// never throws — ad failures must not break app startup.
-  Future<void> initialize() async {
+  /// Initializes the Mobile Ads SDK exactly once. Safe to call repeatedly (the
+  /// same future is returned) and never throws — ad failures must not break app
+  /// startup.
+  Future<void> initialize() {
+    return _initFuture ??= _doInitialize();
+  }
+
+  Future<void> _doInitialize() async {
     if (_initialized || !isSupported) return;
     _initialized = true;
     try {
@@ -72,7 +82,11 @@ class AdManager {
     nativeAdForSlot(slotId);
   }
 
-  Future<NativeAd?> _loadNativeAd() {
+  Future<NativeAd?> _loadNativeAd() async {
+    // The ad widgets may mount before the (post-first-frame) SDK initialization
+    // runs, so make sure the SDK is ready before requesting a native ad.
+    await initialize();
+
     final completer = Completer<NativeAd?>();
     final ad = NativeAd(
       adUnitId: AdConfig.nativeAdUnitId,

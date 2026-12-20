@@ -7,9 +7,11 @@ import '../../../core/routing/app_router.dart';
 import '../../../core/localization/app_strings.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/notification_provider.dart';
+import '../../../providers/post_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../services/cache_service.dart';
 import '../../../services/app_store_service.dart';
+import '../../../services/url_launcher_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -21,6 +23,12 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  /// Published Boriif Tech privacy policy, opened in the browser via the
+  /// app's existing URL-launcher flow. Required by Google Play's User Data
+  /// policy to be reachable from inside the app.
+  static const String _privacyPolicyUrl =
+      'https://isak-k.github.io/boriif_tech/privacy-policy.html';
+
   int? _cacheSize;
   bool _loadingCache = false;
 
@@ -203,7 +211,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         title: AppStrings.get('profile', 'shareWithFriends', lang),
                         onTap: () async {
                           try {
-                            await AppStoreService.shareApp();
+                            final settings = context.read<SettingsProvider>();
+                            await AppStoreService.shareApp(
+                              appName: settings.appName,
+                              playStoreUrl: settings.playStoreUrl,
+                            );
                           } catch (e) {
                             if (context.mounted) {
                               _showErrorSnackbar(context, 'Could not share app');
@@ -214,57 +226,81 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _buildSettingsTile(
                         context,
                         icon: Icons.privacy_tip_outlined,
-                        title: 'Privacy Policy',
-                        subtitle: 'Learn how we protect and manage your data',
-                        onTap: () {
-                          Navigator.pushNamed(context, AppRouter.privacyPolicy);
+                        title: AppStrings.get('profile', 'privacyPolicy', lang),
+                        onTap: () async {
+                          try {
+                            await UrlLauncherService.launchExternalUrl(
+                              _privacyPolicyUrl,
+                              context,
+                            );
+                          } catch (e) {
+                            if (context.mounted) {
+                              _showErrorSnackbar(
+                                  context, 'Could not open privacy policy');
+                            }
+                          }
                         },
                       ),
                     ],
                   ),
                 ),
 
-                const Divider(height: 1),
-
-                // Admin section
+                // Admin section — hidden entry point.
+                //
+                // The hardware volume gesture opens Admin Login; there is
+                // deliberately no visible administrator shortcut for the public
+                // (and none is revealed here). Authenticated administrators keep
+                // a shortcut to their dashboard; it appears only while
+                // [AuthProvider.isAdmin] is true, so it disappears again the
+                // moment they sign out.
                 Consumer<AuthProvider>(
                   builder: (context, auth, _) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Text(
-                              AppStrings.get('profile', 'admin', lang),
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
+                    if (!auth.isAdmin) return const SizedBox.shrink();
+
+                    return Column(
+                      children: [
+                        const Divider(height: 1),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 16),
+                                child: Text(
+                                  AppStrings.get('profile', 'admin', lang),
+                                  style:
+                                      Theme.of(context).textTheme.titleLarge,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              _buildSettingsTile(
+                                context,
+                                icon: Icons.admin_panel_settings,
+                                title: AppStrings.get(
+                                    'profile', 'adminDashboard', lang),
+                                onTap: () {
+                                  Navigator.pushNamed(
+                                    context,
+                                    AppRouter.adminDashboard,
+                                  );
+                                },
+                              ),
+                              if (auth.currentUser != null)
+                                _buildSettingsTile(
+                                  context,
+                                  icon: Icons.logout,
+                                  title: AppStrings.get(
+                                      'profile', 'signOut', lang),
+                                  onTap: () {
+                                    _showSignOutDialog(context, lang);
+                                  },
+                                ),
+                            ],
                           ),
-                          const SizedBox(height: 12),
-                          _buildSettingsTile(
-                            context,
-                            icon: Icons.admin_panel_settings,
-                            title: AppStrings.get('profile', 'adminDashboard', lang),
-                            onTap: () {
-                              if (auth.isAdmin) {
-                                Navigator.pushNamed(context, AppRouter.adminDashboard);
-                              } else {
-                                Navigator.pushNamed(context, AppRouter.adminLogin);
-                              }
-                            },
-                          ),
-                          if (auth.currentUser != null)
-                            _buildSettingsTile(
-                              context,
-                              icon: Icons.logout,
-                              title: AppStrings.get('profile', 'signOut', lang),
-                              onTap: () {
-                                _showSignOutDialog(context, lang);
-                              },
-                            ),
-                        ],
-                      ),
+                        ),
+                      ],
                     );
                   },
                 ),
@@ -413,9 +449,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onPressed: () async {
               Navigator.pop(context);
               try {
-                await CacheService.clearCache();
-                _loadCacheSize();
+                final result = await CacheService.clearCache();
                 if (context.mounted) {
+                  try {
+                    await context.read<PostProvider>().refreshAfterCacheClear();
+                  } catch (_) {}
+                }
+                await _loadCacheSize();
+                if (!context.mounted) return;
+
+                if (result.hadFailures) {
+                  // Report the truth: some cached files were locked/in use.
+                  _showErrorSnackbar(
+                    context,
+                    'Cleared ${CacheService.formatBytes(result.bytesDeleted)}; '
+                    '${result.failedDeletions} item(s) could not be removed',
+                  );
+                } else {
                   _showSuccessSnackbar(
                     context,
                     AppStrings.get('profile', 'cacheCleared', lang),

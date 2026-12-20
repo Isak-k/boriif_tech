@@ -45,6 +45,14 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
     _isLoading = true;
 
     try {
+      // The banner may mount before the post-first-frame SDK initialization
+      // runs; awaiting this guarantees the SDK is ready before requesting.
+      await AdManager.instance.initialize();
+      if (!mounted) {
+        _isLoading = false;
+        return;
+      }
+
       final screenWidth = MediaQuery.sizeOf(context).width;
       final size = await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
         screenWidth.truncate(),

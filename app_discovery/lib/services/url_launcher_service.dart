@@ -53,8 +53,15 @@ class UrlLauncherService {
         );
       }
 
-      // If it is another web link or direct APK link
-      final directUri = Uri.parse(cleanUrl.startsWith('http') ? cleanUrl : 'https://$cleanUrl');
+      // Not a Play Store package link: treat it as a normal web / download link
+      // (e.g. Apple App Store, an official download page, a web app or GitHub).
+      final directUri = _normalizeWebUri(cleanUrl);
+      if (directUri == null) {
+        if (context.mounted) {
+          _showError(context, 'This application link is not valid.');
+        }
+        return false;
+      }
       return await launchUrl(
         directUri,
         mode: LaunchMode.externalApplication,
@@ -67,20 +74,75 @@ class UrlLauncherService {
     }
   }
 
-  /// Launch external web URL directly
+  /// Launch an external web URL (official website, article, etc.) directly in
+  /// the user's browser. Validates the URL first and reports failures instead of
+  /// silently doing nothing.
   static Future<bool> launchExternalUrl(String url, BuildContext context) async {
-    final cleanUrl = url.trim();
-    if (cleanUrl.isEmpty) return false;
+    final uri = _normalizeWebUri(url);
+    if (uri == null) {
+      if (context.mounted) {
+        _showError(context, 'This link is not valid.');
+      }
+      return false;
+    }
 
     try {
-      final uri = Uri.parse(cleanUrl.startsWith('http') ? cleanUrl : 'https://$cleanUrl');
-      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final launched =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched && context.mounted) {
+        _showError(context, 'Could not open the link.');
+      }
+      return launched;
     } catch (e) {
       if (context.mounted) {
         _showError(context, 'Could not open the link. Please check your internet connection.');
       }
       return false;
     }
+  }
+
+  /// Whether [url] targets the Google Play Store, so the calling action should
+  /// use the store launcher instead of the external browser.
+  ///
+  /// A URL is a Play Store target only when it is:
+  ///   1. a `market://` link, or
+  ///   2. a `play.google.com` link, or
+  ///   3. a bare, scheme-less reverse-domain package name such as
+  ///      `com.acme.app` (at least two dots and not starting with `www.`).
+  ///
+  /// Ordinary domains like `example.com` or `www.example.com` are web addresses,
+  /// NOT package names. Treating them as package names is exactly the bug that
+  /// sent website links to the Play Store via `market://details?id=<domain>`.
+  static bool isPlayStoreLink(String url) {
+    final clean = url.trim();
+    if (clean.isEmpty) return false;
+    if (clean.toLowerCase().startsWith('market://')) return true;
+
+    final isSchemeLess = !clean.contains('://');
+    if (isSchemeLess &&
+        !clean.toLowerCase().startsWith('www.') &&
+        _packageNameRegex.hasMatch(clean) &&
+        '.'.allMatches(clean).length >= 2) {
+      return true;
+    }
+
+    return _normalizeWebUri(clean)?.host == 'play.google.com';
+  }
+
+  /// Normalise a user-entered link into a safe http(s) [Uri], or `null` when it
+  /// is empty or unsupported. A missing scheme is assumed to be `https://`.
+  static Uri? _normalizeWebUri(String url) {
+    final clean = url.trim();
+    if (clean.isEmpty) return null;
+    final candidate =
+        clean.startsWith('http://') || clean.startsWith('https://')
+            ? clean
+            : 'https://$clean';
+    final uri = Uri.tryParse(candidate);
+    if (uri == null) return null;
+    if (uri.scheme != 'http' && uri.scheme != 'https') return null;
+    if (uri.host.isEmpty) return null;
+    return uri;
   }
 
   /// Extract package ID from URL or return raw package name

@@ -174,15 +174,6 @@ class CloudinaryService {
     }
   }
 
-  /// Delete image from Cloudinary
-  Future<void> deleteImage(String publicId) async {
-    try {
-      print('Notice: Cloudinary image delete called for $publicId');
-    } catch (e) {
-      print('Notice deleting image from Cloudinary: $e');
-    }
-  }
-
   /// Get optimized URL for image with transformations
   String getOptimizedUrl(
     String publicId, {

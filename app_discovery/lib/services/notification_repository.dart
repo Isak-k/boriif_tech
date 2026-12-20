@@ -180,22 +180,37 @@ class NotificationRepository {
 
   /// Marks every notification read — not just the loaded page.
   ///
+  /// [currentPageIds] are the post IDs currently visible in the provider,
+  /// including any that came from the fallback posts feed (which have no
+  /// corresponding `notifications/{id}` Firestore document). They are written
+  /// to `notificationReads` first so that fallback items are always persisted
+  /// even if the `notifications` collection query finds nothing new.
+  ///
   /// Returns how many records were newly marked.
-  Future<int> markAllRead() async {
+  Future<int> markAllRead({List<String> currentPageIds = const []}) async {
     final firestore = _firestore;
     final uid = await NotificationIdentity.ensureUid();
     if (firestore == null || uid == null) {
       throw StateError('Notifications are unavailable.');
     }
 
-    final readSnapshot = await firestore
+    final reads = firestore
         .collection(usersCollection)
         .doc(uid)
-        .collection(readsSubcollection)
-        .get();
+        .collection(readsSubcollection);
+
+    // Load the existing read markers once so we can skip them.
+    final readSnapshot = await reads.get();
     final alreadyRead = readSnapshot.docs.map((doc) => doc.id).toSet();
 
-    final unreadIds = <String>[];
+    // Collect every unread ID: start with the caller's current page (which
+    // covers fallback / post-derived records), then add any server-side
+    // notification records not already included.
+    final unreadIds = <String>{};
+    for (final id in currentPageIds) {
+      if (!alreadyRead.contains(id)) unreadIds.add(id);
+    }
+
     DocumentSnapshot<Map<String, dynamic>>? cursor;
     while (true) {
       Query<Map<String, dynamic>> query = firestore
@@ -214,29 +229,29 @@ class NotificationRepository {
       cursor = snapshot.docs.last;
     }
 
-    final reads = firestore
-        .collection(usersCollection)
-        .doc(uid)
-        .collection(readsSubcollection);
-
-    for (var start = 0; start < unreadIds.length; start += _batchSize) {
+    final ids = unreadIds.toList(growable: false);
+    for (var start = 0; start < ids.length; start += _batchSize) {
       final end =
-          (start + _batchSize) > unreadIds.length ? unreadIds.length : start + _batchSize;
+          (start + _batchSize) > ids.length ? ids.length : start + _batchSize;
       final batch = firestore.batch();
-      for (final id in unreadIds.sublist(start, end)) {
+      for (final id in ids.sublist(start, end)) {
         batch.set(reads.doc(id), {'readAt': FieldValue.serverTimestamp()});
       }
       await batch.commit();
     }
 
-    return unreadIds.length;
+    return ids.length;
   }
 
   /// Persists this install's FCM registration token for the current user.
   ///
   /// Keyed by the token so re-registration is idempotent. Silently does nothing
   /// when Firestore or the anonymous identity is unavailable.
-  Future<void> saveToken(String token, {required String platform}) async {
+  Future<void> saveToken(
+    String token, {
+    required String platform,
+    bool enabled = true,
+  }) async {
     final firestore = _firestore;
     final uid = await NotificationIdentity.ensureUid();
     if (firestore == null || uid == null) return;
@@ -249,6 +264,7 @@ class NotificationRepository {
         .set({
       'token': token,
       'platform': platform,
+      'enabled': enabled,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }

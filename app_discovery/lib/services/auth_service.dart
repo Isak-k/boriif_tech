@@ -72,29 +72,6 @@ class AuthService {
     }
   }
 
-  /// Create user with email and password
-  Future<User?> createUser(String email, String password) async {
-    final auth = _auth;
-    if (auth == null) {
-      throw Exception('Authentication service is currently unavailable.');
-    }
-
-    try {
-      final result = await auth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-      final user = result.user;
-      if (user != null) {
-        await storeSignedUser(user.uid, email);
-      }
-      return user;
-    } on FirebaseAuthException catch (e) {
-      print('✗ Create user error: ${e.code} - ${e.message}');
-      rethrow;
-    }
-  }
-
   /// Ensure the signed-in user's Firestore records are written.
   ///
   /// Order matters: the authoritative `admins/{uid}` record is written FIRST,
@@ -377,7 +354,7 @@ class AuthService {
 /// code path from several places at once. The slot is released as soon as the
 /// operation settles, so a later, genuinely new call runs normally.
 class InFlightGuard {
-  final Map<String, Future<void>> _inFlight = <String, Future<void>>{};
+  final Map<String, Future<dynamic>> _inFlight = <String, Future<dynamic>>{};
 
   /// Whether an operation for [key] is currently running.
   bool isRunning(String key) => _inFlight.containsKey(key);
@@ -389,6 +366,24 @@ class InFlightGuard {
     if (existing != null) return existing;
 
     late final Future<void> future;
+    future = action().whenComplete(() {
+      if (identical(_inFlight[key], future)) {
+        _inFlight.remove(key);
+      }
+    });
+    _inFlight[key] = future;
+    return future;
+  }
+
+  /// Value-returning variant of [run]: concurrent callers for [key] share the
+  /// single in-flight result instead of starting duplicate work. Used to
+  /// coalesce repeated submissions of one action (e.g. duplicate post
+  /// creations) so exactly one write happens.
+  Future<T> runValue<T>(String key, Future<T> Function() action) {
+    final existing = _inFlight[key];
+    if (existing != null) return existing.then((value) => value as T);
+
+    late final Future<T> future;
     future = action().whenComplete(() {
       if (identical(_inFlight[key], future)) {
         _inFlight.remove(key);

@@ -1,12 +1,12 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#071521" />
-  <title>Privacy Policy — Boriif Tech</title>
-  <meta name="description" content="Privacy Policy for the Boriif Tech application, developed by Isak Kadi. Effective December 2, 2026." />
+  <title>Privacy Policy â€” Boriif Tech</title>
+  <meta name="description" content="Privacy Policy for the Boriif Tech application, developed by Isak Kadi. Effective December 19, 2026." />
   <style>
     :root {
       --bg: #071521;
@@ -115,7 +115,7 @@
     ul { margin: 8px 0; padding-left: 0; list-style: none; }
     li { position: relative; padding-left: 18px; margin-bottom: 8px; }
     li::before {
-      content: "•";
+      content: "â€¢";
       position: absolute;
       left: 0;
       color: var(--cyan);
@@ -133,8 +133,8 @@
 <body>
   <main class="wrap">
     <div class="topbar">
-      <span class="badge">Boriif Tech • Legal &amp; Privacy</span>
-      <span class="effective">Effective: December 2, 2026</span>
+      <span class="badge">Boriif Tech â€¢ Legal &amp; Privacy</span>
+      <span class="effective">Effective: December 19, 2026 Â· Last updated: December 19, 2026</span>
     </div>
 
     <h1>Privacy Policy for Boriif Tech</h1>
@@ -163,7 +163,7 @@
         This Privacy Policy applies to the Boriif Tech mobile application (the
         "App") developed by Isak Kadi. It describes how the App handles
         information and the role of the third-party services the App relies on.
-        This policy is effective as of December 2, 2026.
+        This policy is effective as of December 19, 2026.
       </p>
       <p>
         General users can explore the App's content freely. Creating an account is
@@ -210,11 +210,32 @@
           counts.
         </li>
         <li>
+          Notification state: each installation is assigned an anonymous,
+          device-scoped Firebase identifier. It is used to remember which
+          announcements you have already opened and to deliver push notifications
+          when you allow them. It is not an account and carries no name, email
+          address, or other contact detail.
+        </li>
+        <li>
           Administrator access: authorized administrators sign in through Firebase
           Authentication to manage content. General users are never asked to sign
-          in or submit personal details.
+          in or submit personal details. Administrator accounts consist of an
+          email address and a password managed by Firebase Authentication, plus
+          administrator records in our cloud database. An administrator can also
+          delete their own account at any time from within the App; see the
+          Account Deletion section below.
         </li>
       </ul>
+      <p>
+        Data retention: local preferences remain on your device until you clear
+        them. Aggregate view and like counters remain associated with the
+        published content itself. Administrator records are kept while the
+        account is active and are removed when the account is deleted. The
+        anonymous installation identifier's notification data (registration
+        tokens and read markers) is kept only as long as it is useful for
+        delivering and pacing notifications, and is removed together with an
+        administrator account when that account is deleted.
+      </p>
     </section>
 
     <section>
@@ -238,7 +259,8 @@
         <li>
           Google AdMob: used to display advertisements in the App. AdMob may
           process advertising-related information such as an advertising
-          identifier, as described in Google's policies.
+          identifier, as described in
+          <a href="https://developers.google.com/admob/android/privacy/play-data-disclosure" rel="noopener">Google's AdMob data disclosure</a>.
         </li>
         <li>
           Cloudinary: used to host and deliver post images efficiently through its
@@ -257,7 +279,8 @@
         The App displays advertisements through Google AdMob to keep the service
         free. AdMob and its advertising partners may use advertising identifiers
         (such as the Android advertising ID) and technical information to serve and
-        measure ads, subject to Google's own privacy policies.
+        measure ads, subject to
+        <a href="https://policies.google.com/technologies/partner-sites" rel="noopener">Google's own privacy policies</a>.
       </p>
       <p>
         Boriif Tech does not control, and does not receive, the personal information
@@ -297,7 +320,70 @@
     </section>
 
     <section>
-      <div class="section-head"><span class="num">8</span><h2>Data Security</h2></div>
+      <div class="section-head"><span class="num">8</span><h2 id="account-deletion">Account Deletion</h2></div>
+      <p>
+        Account deletion in Boriif Tech applies to the only kind of account the
+        App actually has: administrator accounts. General users never create
+        conventional accounts; there is no public sign-up, sign-in, or profile for
+        them. The anonymous Firebase identifier assigned to an installation
+        exists to support App functionality (notification read state and push
+        delivery) and is fundamentally different from an administrator account.
+        Because general users hold no account, there is no user account to
+        delete, and nothing in this section is a general-user account-deletion
+        feature.
+      </p>
+      <p>
+        An administrator can delete their own account at any time from within
+        the App: open Admin Dashboard, then Settings, and select "Delete My
+        Account". The action requires explicit confirmation in a dialog that
+        states the deletion is permanent, and the administrator must
+        re-authenticate by entering their current account password before
+        anything is removed.
+      </p>
+      <p>
+        Once confirmed, the deletion process removes the administrator's Firebase
+        Authentication account and the associated administrator records held in
+        our cloud database, including the account's push-notification tokens and
+        its notification-read records. After a successful deletion the
+        administrator is signed out of the App. If any part of the cleanup
+        cannot be completed at that moment, the App reports the failure instead
+        of claiming success, and the administrator remains signed in and may
+        simply try again; retrying never duplicates or damages anything.
+      </p>
+      <p>
+        Published posts and categories are not deleted when an administrator
+        account is removed. Posts are shared App content: they remain available
+        to readers, together with their images, after the author's account is
+        gone. Shared categories, application-wide configuration, and every other
+        administrator's account and records are likewise left untouched.
+      </p>
+      <p>
+        The super-administrator account is protected from self-service deletion
+        in the App. Super-administrator account changes are handled by the
+        developer; use the contact details in the Contact Information section.
+      </p>
+      <p>
+        As an alternative to the in-App feature, an administrator (or someone
+        acting for an administrator) can request account deletion by email:
+      </p>
+      <ul>
+        <li>Email: <a href="mailto:hisakkedi@gmail.com?subject=Boriif%20Tech%20Account%20Deletion%20Request">hisakkedi@gmail.com</a></li>
+        <li>Subject: Boriif Tech Account Deletion Request</li>
+        <li>Include the email address of the administrator account so the request can be verified against our records.</li>
+      </ul>
+      <p>
+        Never send us your password, verification codes, or any other
+        authentication credential; we do not need them to process a deletion
+        request, and you should treat any party asking for such details as
+        fraudulent. We will acknowledge the request and confirm to you once the
+        account and its associated records have been deleted. If any information
+        must be retained for security, fraud prevention, or legal reasons, we
+        will tell you exactly what is retained and why.
+      </p>
+    </section>
+
+    <section>
+      <div class="section-head"><span class="num">9</span><h2>Data Security</h2></div>
       <p>
         We take reasonable measures to protect the information the App handles.
         Data sent to our cloud providers (such as Firebase and Cloudinary) is
@@ -312,7 +398,7 @@
     </section>
 
     <section>
-      <div class="section-head"><span class="num">9</span><h2>Children's Privacy</h2></div>
+      <div class="section-head"><span class="num">10</span><h2>Children's Privacy</h2></div>
       <p>
         Boriif Tech is intended for a general audience interested in technology. It
         is not directed to children under the age of 13, and we do not knowingly
@@ -323,7 +409,7 @@
     </section>
 
     <section>
-      <div class="section-head"><span class="num">10</span><h2>External Websites and Links</h2></div>
+      <div class="section-head"><span class="num">11</span><h2>External Websites and Links</h2></div>
       <p>
         The App includes links to external websites, such as a developer's official
         site, a download page, or an app store listing. These websites are operated
@@ -337,7 +423,7 @@
     </section>
 
     <section>
-      <div class="section-head"><span class="num">11</span><h2>Changes to This Privacy Policy</h2></div>
+      <div class="section-head"><span class="num">12</span><h2>Changes to This Privacy Policy</h2></div>
       <p>
         We may update this Privacy Policy from time to time to reflect changes to
         the App or to legal requirements. When we do, we will update the effective
@@ -347,7 +433,7 @@
     </section>
 
     <section>
-      <div class="section-head"><span class="num">12</span><h2>Contact Information</h2></div>
+      <div class="section-head"><span class="num">13</span><h2>Contact Information</h2></div>
       <p>
         If you have questions, feedback, or concerns about this Privacy Policy or
         the App's data practices, please contact us:
@@ -358,7 +444,7 @@
       <p>We appreciate your trust in Boriif Tech.</p>
     </section>
 
-    <footer>© 2026 Boriif Tech. All rights reserved.</footer>
+    <footer>Â© 2026 Boriif Tech. All rights reserved.</footer>
   </main>
 </body>
 </html>

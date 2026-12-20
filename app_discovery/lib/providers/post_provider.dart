@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import '../models/post_model.dart';
 import '../services/post_service.dart';
@@ -6,7 +8,16 @@ import '../services/view_counter_service.dart';
 
 /// Provider for managing posts state with real-time updates
 class PostProvider extends ChangeNotifier {
-  final PostService _postService = PostService();
+  PostProvider() : _postService = PostService();
+
+  /// Testing seam: injects a [PostService] backed by a fake Firestore so
+  /// provider-level flows (cache-clear invalidation, cacheCleared flag
+  /// lifecycle) can be exercised without Firebase. Production callers keep
+  /// the default constructor.
+  @visibleForTesting
+  PostProvider.forTesting(PostService postService) : _postService = postService;
+
+  final PostService _postService;
   final FavoritesService _favoritesService = FavoritesService();
   final ViewCounterService _viewCounterService = ViewCounterService();
 
@@ -19,6 +30,19 @@ class PostProvider extends ChangeNotifier {
   List<String> _favoritePostIds = [];
   bool _favoritesInitialized = false;
 
+  /// Holds the real-time posts stream subscription so it can be cancelled
+  /// when the temporary cache is cleared, preventing stale cached emissions
+  /// from repopulating in-memory post data after the disk cache is wiped.
+  StreamSubscription<List<Post>>? _postsSubscription;
+
+  /// Set to true after [refreshAfterCacheClear] wipes the in-memory post
+  /// state. While true, stream emissions and [fetchPublishedPosts] results are
+  /// suppressed so that Firestore's local persistence cache (which
+  /// [CacheService.clearCache] does not touch) cannot resurrect deleted posts
+  /// while the device is offline. The flag is cleared automatically when fresh
+  /// data is loaded (e.g. after a manual pull-to-refresh once online).
+  bool _cacheCleared = false;
+
   // Getters
   List<Post> get posts => _posts;
   Post? get selectedPost => _selectedPost;
@@ -26,6 +50,17 @@ class PostProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   String? get selectedCategoryId => _selectedCategoryId;
   List<Post> get favoritePosts => _favoritePosts;
+
+  /// Whether the temporary post cache was cleared and in-memory posts are
+  /// being held empty to prevent resurrection from Firestore's local
+  /// persistence cache. Cleared when fresh data is loaded.
+  bool get cacheCleared => _cacheCleared;
+
+  /// For testing only: simulate cache-cleared state.
+  @visibleForTesting
+  set cacheClearedForTesting(bool value) {
+    _cacheCleared = value;
+  }
 
   /// Initialize the provider
   Future<void> init() async {
@@ -38,11 +73,45 @@ class PostProvider extends ChangeNotifier {
       await _favoritesService.init();
       _favoritePostIds = await _favoritesService.getFavorites();
       _favoritesInitialized = true;
+      // The post stream may already have delivered posts before favorites were
+      // ready, so re-evaluate the favorites view now.
+      await _updateFavoritesList();
       print('✓ Favorites initialized: ${_favoritePostIds.length} items');
       notifyListeners();
     } catch (e) {
       print('✗ Error initializing favorites: $e');
     }
+  }
+
+  /// Refresh state after temporary cache is cleared.
+  ///
+  /// Cancels the real-time posts stream so stale cached emissions cannot
+  /// resurrect in-memory posts after the disk cache is wiped. Drops all
+  /// in-memory post collections and the selected post, then leaves the list
+  /// empty until the user manually refreshes (pull-to-refresh) once online.
+  /// The real-time stream is NOT restarted while [_cacheCleared] is true,
+  /// because Firestore's local persistence cache would otherwise re-emit the
+  /// very posts that were just deleted.
+  Future<void> refreshAfterCacheClear() async {
+    // Cancel the active real-time stream so no stale emission can repopulate
+    // in-memory posts after the disk cache has been cleared.
+    await _postsSubscription?.cancel();
+    _postsSubscription = null;
+
+    // Mark that the cache was cleared so stream emissions and fetch results
+    // are suppressed until fresh data is loaded.
+    _cacheCleared = true;
+
+    // Drop all in-memory post collections and post-detail cache.
+    _posts = [];
+    _favoritePosts = [];
+    _selectedPost = null;
+    notifyListeners();
+
+    // Do NOT call fetchPublishedPosts() here: while offline it would read from
+    // Firestore's local persistence cache (untouched by CacheService.clearCache)
+    // and resurrect the deleted posts. Do NOT restart the stream either.
+    // Posts stay empty until the user pulls to refresh once online.
   }
 
   /// Fetch published posts (one-time)
@@ -56,6 +125,16 @@ class PostProvider extends ChangeNotifier {
       await _updateFavoritesList();
       await _cleanupFavorites();
       _isLoading = false;
+
+      // Fresh data loaded: clear the cache-cleared flag and restart the
+      // real-time stream so live updates resume. If the result is empty
+      // (e.g. offline with nothing cached), keep the flag set so posts
+      // remain empty until fresh data arrives.
+      if (_posts.isNotEmpty && _cacheCleared) {
+        _cacheCleared = false;
+        _subscribeToPostsStream();
+      }
+
       notifyListeners();
     } catch (e) {
       _errorMessage = e.toString();
@@ -73,10 +152,19 @@ class PostProvider extends ChangeNotifier {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
+    _subscribeToPostsStream();
+  }
 
+  /// Subscribe to the real-time posts stream and store the subscription so
+  /// it can be cancelled when the temporary cache is cleared.
+  void _subscribeToPostsStream() {
     try {
-      _postService.streamPublishedPosts().listen(
+      _postsSubscription = _postService.streamPublishedPosts().listen(
         (posts) async {
+          // While the cache-cleared flag is set, suppress all stream
+          // emissions so Firestore's local persistence cache cannot
+          // resurrect posts that were just deleted.
+          if (_cacheCleared) return;
           _posts = posts;
           await _updateFavoritesList();
           await _cleanupFavorites();

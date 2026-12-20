@@ -78,6 +78,15 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
       ),
       body: Consumer<PostProvider>(
         builder: (context, postProvider, _) {
+          // If the temporary cache was cleared, drop any locally held post
+          // detail so the detail screen does not continue displaying stale
+          // post text after the disk cache was wiped.
+          if (postProvider.cacheCleared && _localPost != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) setState(() => _localPost = null);
+            });
+          }
+
           // Resolve post: prefer provider's selected post, fall back to initial local post
           final post = postProvider.selectedPost ?? _localPost;
 
@@ -434,17 +443,25 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     final colors = BoriifColors.of(context);
     final buttons = <Widget>[];
 
-    // Get it now button for app posts (direct 1-tap Google Play Store opening)
-    if (post.postType == 'app' && post.playStoreUrl != null && post.playStoreUrl!.isNotEmpty) {
-      buttons.add(_buildGetItNowButton(post.playStoreUrl!));
-      buttons.add(const SizedBox(height: 12));
+    final downloadUrl = post.playStoreUrl?.trim() ?? '';
+    final websiteUrl = post.externalUrl?.trim() ?? '';
+
+    final hasDownload = post.postType == 'app' && downloadUrl.isNotEmpty;
+    final hasWebsite = websiteUrl.isNotEmpty;
+
+    // "Get it now" opens the product's direct download / access link:
+    // Google Play (Android), the App Store (iOS), an official download page
+    // (Windows), a web app URL, or a GitHub repository/releases page.
+    if (hasDownload) {
+      buttons.add(_buildGetItNowButton(downloadUrl));
     }
 
-    // Direct button for article/job posts
-    if ((post.postType == 'article' || post.postType == 'job') &&
-        post.externalUrl != null &&
-        post.externalUrl!.isNotEmpty) {
-      buttons.add(_buildVisitWebsiteButton(post.externalUrl!, post.postType));
+    // "Visit Website" opens the product's official website. When a download
+    // link also exists it is a secondary action; when it is the only link it
+    // takes the primary action slot (where "Get it now" would be).
+    if (hasWebsite) {
+      if (hasDownload) buttons.add(const SizedBox(height: 12));
+      buttons.add(_buildVisitWebsiteButton(websiteUrl, primary: !hasDownload));
     }
 
     return buttons.isEmpty
@@ -466,16 +483,19 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
           );
   }
 
-  Widget _buildGetItNowButton(String playStoreUrl) {
+  Widget _buildGetItNowButton(String url) {
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton.icon(
         onPressed: () {
-          // Direct 1-tap Google Play Store launch without intermediate dialogs or snackbars
-          UrlLauncherService.launchPlayStoreUrl(
-            playStoreUrl,
-            context,
-          );
+          // Play Store links open the Play Store app directly. Every other
+          // official download / access link (App Store, download page, web app,
+          // GitHub) opens in the external browser.
+          if (UrlLauncherService.isPlayStoreLink(url)) {
+            UrlLauncherService.launchPlayStoreUrl(url, context);
+          } else {
+            UrlLauncherService.launchExternalUrl(url, context);
+          }
         },
         icon: const Icon(Icons.shop, size: 24),
         label: const Text(
@@ -497,43 +517,27 @@ class _PostDetailsScreenState extends State<PostDetailsScreen> {
     );
   }
 
-  Widget _buildVisitWebsiteButton(String externalUrl, String postType) {
-    String label = 'Get it now';
-    IconData icon = Icons.download_rounded;
-
-    switch (postType) {
-      case 'article':
-        label = 'Read Full Article';
-        icon = Icons.article;
-        break;
-      default:
-        label = 'Get it now';
-        icon = Icons.open_in_new_rounded;
-    }
-
+  Widget _buildVisitWebsiteButton(String url, {bool primary = false}) {
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton.icon(
         onPressed: () {
-          UrlLauncherService.launchExternalUrl(
-            externalUrl,
-            context,
-          );
+          UrlLauncherService.launchExternalUrl(url, context);
         },
-        icon: Icon(icon, size: 20),
+        icon: Icon(Icons.language, size: primary ? 24 : 20),
         label: Text(
-          label,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
+          'Visit Website',
+          style: TextStyle(
+            fontSize: primary ? 18 : 16,
+            fontWeight: primary ? FontWeight.bold : FontWeight.w600,
           ),
         ),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.cyan,
           foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(vertical: 14),
+          padding: EdgeInsets.symmetric(vertical: primary ? 16 : 14),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(primary ? 12 : 10),
           ),
         ),
       ),

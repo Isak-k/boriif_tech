@@ -9,6 +9,8 @@ import '../../../providers/admin_provider.dart';
 import '../../../providers/post_provider.dart';
 import '../../../providers/category_provider.dart';
 import '../../../models/post_model.dart';
+import '../../../services/admin_service.dart';
+import '../../../services/url_launcher_service.dart';
 import '../../../widgets/snackbar_helper.dart';
 
 class CreateEditPostScreen extends StatefulWidget {
@@ -28,11 +30,24 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
   late TextEditingController _playStoreUrlController;
   late TextEditingController _externalUrlController;
   late TextEditingController _imageUrlController;
+  late TextEditingController _notificationTitleController;
+  late TextEditingController _notificationMessageController;
 
   String? _selectedCategoryId;
   File? _selectedImage;
   String? _uploadedImageUrl;
   bool _isDraft = false;
+
+  /// Synchronous re-entrancy guard: blocks a second submission while the first
+  /// is still running (e.g. a fast double-tap before the button disables). This
+  /// is set BEFORE the first await, so two taps in the same frame cannot both
+  /// start a create.
+  bool _isSubmitting = false;
+
+  /// Stable idempotency key for THIS create form. Generated once so any
+  /// repeated submission targets the same document instead of creating a
+  /// duplicate post.
+  late final String _createSubmissionKey;
 
   final _formKey = GlobalKey<FormState>();
   final ImagePicker _imagePicker = ImagePicker();
@@ -40,6 +55,8 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
   @override
   void initState() {
     super.initState();
+    _createSubmissionKey =
+        'post_${DateTime.now().microsecondsSinceEpoch}';
     _initializeControllers();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<AdminProvider>().fetchCategories();
@@ -55,6 +72,8 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
     _playStoreUrlController = TextEditingController(text: widget.post?.playStoreUrl ?? '');
     _externalUrlController = TextEditingController(text: widget.post?.externalUrl ?? '');
     _imageUrlController = TextEditingController(text: widget.post?.imageUrl ?? '');
+    _notificationTitleController = TextEditingController();
+    _notificationMessageController = TextEditingController();
 
     _selectedCategoryId = widget.post?.categoryId;
     _uploadedImageUrl = widget.post?.imageUrl;
@@ -70,6 +89,8 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
     _playStoreUrlController.dispose();
     _externalUrlController.dispose();
     _imageUrlController.dispose();
+    _notificationTitleController.dispose();
+    _notificationMessageController.dispose();
     super.dispose();
   }
 
@@ -102,6 +123,28 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
     }
   }
 
+  /// Optional download / access link: accepts a Play Store link, a bare package
+  /// name, or an http(s) URL (App Store, download page, web app, GitHub).
+  String? _validateDownloadUrl(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null; // optional
+    if (UrlLauncherService.isValidPlayStoreUrl(text) ||
+        UrlLauncherService.isValidHttpsUrl(text)) {
+      return null;
+    }
+    return 'Enter a Play Store link, package name, or http(s) URL';
+  }
+
+  /// Optional website link: must be a valid http(s) URL when provided.
+  String? _validateOptionalUrl(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null; // optional
+    if (!UrlLauncherService.isValidHttpsUrl(text)) {
+      return 'Enter a valid link starting with http:// or https://';
+    }
+    return null;
+  }
+
   bool _validateForm() {
     if (!_formKey.currentState!.validate()) return false;
 
@@ -114,7 +157,12 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
   }
 
   Future<void> _submitForm() async {
+    // Synchronous re-entrancy guard: set before the first await so a second tap
+    // arriving before the button disables cannot start a duplicate submission.
+    if (_isSubmitting) return;
     if (!_validateForm()) return;
+
+    setState(() => _isSubmitting = true);
 
     final admin = context.read<AdminProvider>();
 
@@ -153,6 +201,8 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
         isPublished: !_isDraft,
       );
     } else {
+      final notifTitle = _notificationTitleController.text.trim();
+      final notifMessage = _notificationMessageController.text.trim();
       final postId = await admin.createPost(
         title: _titleController.text.trim(),
         code: _codeController.text.trim().isNotEmpty ? _codeController.text.trim() : null,
@@ -168,24 +218,29 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
             ? null
             : _externalUrlController.text.trim(),
         isPublished: !_isDraft,
+        // One stable key per form => a repeated submission cannot create a
+        // second post (see AdminService.createPost).
+        idempotencyKey: _createSubmissionKey,
+        notificationTitle: notifTitle.isEmpty ? null : notifTitle,
+        notificationMessage: notifMessage.isEmpty ? null : notifMessage,
       );
       success = postId != null;
     }
 
-    if (mounted) {
-      if (success) {
-        try {
-          context.read<PostProvider>().fetchPublishedPosts();
-          context.read<CategoryProvider>().fetchCategories();
-        } catch (_) {}
-        Navigator.pop(context, true);
-        SnackbarHelper.showSuccess(
-          context,
-          isEditing ? 'Post updated successfully' : 'Post created and saved!',
-        );
-      } else {
-        SnackbarHelper.showError(context, admin.errorMessage ?? 'Operation failed');
-      }
+    if (!mounted) return;
+
+    if (success) {
+      try {
+        context.read<PostProvider>().fetchPublishedPosts();
+        context.read<CategoryProvider>().fetchCategories();
+      } catch (_) {}
+      // The screen that pushed this form shows the confirmation snackbar on
+      // `result == true`. Showing one here as well produced two identical
+      // success messages, so it is intentionally omitted.
+      Navigator.pop(context, true);
+    } else {
+      setState(() => _isSubmitting = false);
+      SnackbarHelper.showError(context, admin.errorMessage ?? 'Operation failed');
     }
   }
 
@@ -252,6 +307,7 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
       ),
       body: Consumer<AdminProvider>(
         builder: (context, admin, _) {
+          final isBusy = admin.isLoading || _isSubmitting;
           return SingleChildScrollView(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -330,6 +386,7 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
                       controller: _playStoreUrlController,
                       label: 'Download / App Link ("Get it now" URL, Optional)',
                       hint: 'https://play.google.com/store/apps/details?id=... or direct link',
+                      validator: _validateDownloadUrl,
                     ),
                     const SizedBox(height: 16),
 
@@ -338,11 +395,16 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
                       controller: _externalUrlController,
                       label: 'External Website Link (Optional)',
                       hint: 'https://example.com',
+                      validator: _validateOptionalUrl,
                     ),
                     const SizedBox(height: 16),
 
                     // Status (Published / Draft)
                     _buildPublishToggle(),
+                    const SizedBox(height: 20),
+
+                    // Optional Push Notification Section
+                    _buildPushNotificationSection(isEditing: isEditing),
                     const SizedBox(height: 24),
 
                     // Submit Button
@@ -350,7 +412,7 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
                       width: double.infinity,
                       height: 50,
                       child: ElevatedButton.icon(
-                        icon: admin.isLoading
+                        icon: isBusy
                             ? const SizedBox(
                                 width: 20,
                                 height: 20,
@@ -358,12 +420,12 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
                               )
                             : const Icon(Icons.check_circle_outline, size: 22),
                         label: Text(
-                          admin.isLoading
+                          isBusy
                               ? 'Saving...'
                               : (isEditing ? 'Update Post' : 'Save & Publish Post'),
                           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                         ),
-                        onPressed: admin.isLoading ? null : _submitForm,
+                        onPressed: isBusy ? null : _submitForm,
                       ),
                     ),
                     const SizedBox(height: 32),
@@ -540,7 +602,75 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
     );
   }
 
+  Widget _buildPushNotificationSection({required bool isEditing}) {
+    final colors = BoriifColors.of(context);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        border: Border.all(color: colors.textSecondary.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(10),
+        color: colors.surface.withValues(alpha: 0.4),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.notifications_active_outlined, size: 18, color: AppColors.cyan),
+              const SizedBox(width: 8),
+              Text(
+                'Push Notification',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '(Optional)',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            isEditing
+                ? 'Optional — editing an existing post will not send a new push notification.'
+                : 'Leave both fields empty to publish without sending a push notification.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: colors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _buildTextField(
+            key: const Key('notification_title_field'),
+            controller: _notificationTitleController,
+            label: 'Notification Title',
+            hint: 'Custom push notification title (optional)',
+            validator: (_) => AdminService.validateNotificationPair(
+              _notificationTitleController.text,
+              _notificationMessageController.text,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _buildTextField(
+            key: const Key('notification_message_field'),
+            controller: _notificationMessageController,
+            label: 'Notification Message',
+            hint: 'Custom push notification message (optional)',
+            minLines: 2,
+            maxLines: 3,
+            validator: (_) => AdminService.validateNotificationPair(
+              _notificationTitleController.text,
+              _notificationMessageController.text,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTextField({
+    Key? key,
     required TextEditingController controller,
     required String label,
     String? hint,
@@ -554,6 +684,7 @@ class _CreateEditPostScreenState extends State<CreateEditPostScreen> {
         Text(label, style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 8),
         TextFormField(
+          key: key,
           controller: controller,
           decoration: InputDecoration(
             hintText: hint,

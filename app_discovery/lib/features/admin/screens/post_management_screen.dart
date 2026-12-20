@@ -79,11 +79,17 @@ class _PostManagementScreenState extends State<PostManagementScreen> {
             ),
           );
           if (result == true && mounted) {
-            await context.read<AdminProvider>().fetchAllPosts();
+            final admin = context.read<AdminProvider>();
+            await admin.fetchAllPosts();
             try {
               context.read<PostProvider>().fetchPublishedPosts();
             } catch (_) {}
-            SnackbarHelper.showSuccess(context, 'Post created successfully');
+            final pushWarning = admin.pushWarning;
+            if (pushWarning != null) {
+              SnackbarHelper.showError(context, pushWarning);
+            } else {
+              SnackbarHelper.showSuccess(context, 'Post created successfully');
+            }
           }
         },
       ),
@@ -284,8 +290,13 @@ class _PostManagementScreenState extends State<PostManagementScreen> {
                               try {
                                 context.read<PostProvider>().fetchPublishedPosts();
                               } catch (_) {}
-                              SnackbarHelper.showSuccess(
-                                  context, 'Post published');
+                              final pushWarning = admin.pushWarning;
+                              if (pushWarning != null) {
+                                SnackbarHelper.showError(context, pushWarning);
+                              } else {
+                                SnackbarHelper.showSuccess(
+                                    context, 'Post published');
+                              }
                             } else {
                               SnackbarHelper.showError(
                                   context, admin.errorMessage ?? 'Error');
@@ -310,6 +321,16 @@ class _PostManagementScreenState extends State<PostManagementScreen> {
                                   context, admin.errorMessage ?? 'Error');
                             }
                           }
+                        },
+                      ),
+                    if (post.imageUrl != null && post.imageUrl!.trim().isNotEmpty)
+                      PopupMenuItem(
+                        child: const Text(
+                          'Delete Image',
+                          style: TextStyle(color: AppColors.error),
+                        ),
+                        onTap: () {
+                          _showDeleteImageConfirmation(context, admin, post);
                         },
                       ),
                     PopupMenuItem(
@@ -425,6 +446,56 @@ class _PostManagementScreenState extends State<PostManagementScreen> {
               }
             },
             child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDeleteImageConfirmation(
+    BuildContext context,
+    AdminProvider admin,
+    Post post,
+  ) {
+    final colors = BoriifColors.of(context);
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: colors.dialogSurface,
+        title: Text(
+          'Delete Image',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        content: Text(
+          'Delete the image for "${post.title}"? The post and its other content '
+          'are kept. This cannot be undone.',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+            ),
+            onPressed: () async {
+              Navigator.pop(context);
+              final success = await admin.deletePostImage(post.id);
+              if (mounted) {
+                if (success) {
+                  try {
+                    context.read<PostProvider>().fetchPublishedPosts();
+                  } catch (_) {}
+                  SnackbarHelper.showSuccess(context, 'Image deleted');
+                } else {
+                  SnackbarHelper.showError(
+                      context, admin.errorMessage ?? 'Error');
+                }
+              }
+            },
+            child: const Text('Delete Image'),
           ),
         ],
       ),

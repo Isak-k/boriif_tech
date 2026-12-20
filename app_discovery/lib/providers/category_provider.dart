@@ -38,11 +38,12 @@ class CategoryProvider extends ChangeNotifier {
       final list = List<Category>.from(fetched)..removeWhere((c) => c.id == 'all');
       _categories = [allCategory, ...list];
 
-      // Fetch post counts for each category
-      for (var category in _categories) {
-        _postCounts[category.id] = 
-            await _categoryService.getPostCountForCategory(category.id);
-      }
+      // Fetch post counts for every category in a single pass (avoids the
+      // previous per-category cache reads / JSON decodes).
+      final counts = await _categoryService.getPostCountsForCategories(
+        _categories.map((c) => c.id).toList(),
+      );
+      _postCounts.addAll(counts);
 
       _isLoading = false;
       notifyListeners();
@@ -59,10 +60,10 @@ class CategoryProvider extends ChangeNotifier {
       _categoryService.streamCategories().listen((categories) async {
         final list = List<Category>.from(categories)..removeWhere((c) => c.id == 'all');
         _categories = [allCategory, ...list];
-        for (var category in _categories) {
-          _postCounts[category.id] = 
-              await _categoryService.getPostCountForCategory(category.id);
-        }
+        final counts = await _categoryService.getPostCountsForCategories(
+          _categories.map((c) => c.id).toList(),
+        );
+        _postCounts.addAll(counts);
         notifyListeners();
       });
     } catch (e) {

@@ -10,7 +10,37 @@ import 'offline_cache_service.dart';
 
 /// Service for admin-only operations with robust offline disk persistence
 class AdminService {
+  AdminService({
+    http.Client? httpClient,
+    Future<String?> Function()? idTokenProvider,
+    String? notifyWorkerUrl,
+    FirebaseFirestore? firestore,
+  })  : _httpClient = httpClient ?? http.Client(),
+        _idTokenProvider = idTokenProvider ??
+            (() async => FirebaseAuth.instance.currentUser?.getIdToken()),
+        _workerUrlOverride = notifyWorkerUrl,
+        _firestoreOverride = firestore;
+
+  final http.Client _httpClient;
+  final Future<String?> Function() _idTokenProvider;
+  final String? _workerUrlOverride;
+  final FirebaseFirestore? _firestoreOverride;
+
+  /// Post IDs for which a push request has already been dispatched or is
+  /// currently in flight, preventing duplicate sends from double-taps/retries.
+  final Set<String> _dispatchedPushPostIds = <String>{};
+  final Set<String> _inFlightPushPostIds = <String>{};
+
+  /// Non-null when a post was saved/published but its optional push request
+  /// failed or timed out.
+  String? lastPushWarning;
+
+  static const String pushFailureWarning =
+      'Post published, but push notification failed to send.';
+  static const Duration _workerRequestTimeout = Duration(seconds: 15);
+
   FirebaseFirestore? get _firestore {
+    if (_firestoreOverride != null) return _firestoreOverride;
     try {
       if (Firebase.apps.isNotEmpty) {
         return FirebaseFirestore.instance;
@@ -30,14 +60,18 @@ class AdminService {
   static List<Category> get localCategories => _localCategories;
   static List<Post> get localPosts => _localPosts;
 
+  /// Clears in-memory cached posts when temporary cache is cleared.
+  static void clearLocalPostsCache() {
+    _localPosts.clear();
+  }
+
   /// Ensure in-memory lists are populated from disk storage
   static Future<void> hydrateFromDisk() async {
     try {
       final cachedPosts = await OfflineCacheService.getCachedPosts();
-      if (cachedPosts.isNotEmpty) {
-        _localPosts.clear();
-        _localPosts.addAll(cachedPosts);
-      }
+      _localPosts
+        ..clear()
+        ..addAll(cachedPosts);
       final cachedCats = await OfflineCacheService.getCachedCategories();
       if (cachedCats.isNotEmpty) {
         _localCategories.clear();
@@ -301,51 +335,136 @@ class AdminService {
   static const String _notifyWorkerUrl =
       String.fromEnvironment('BORIIF_NOTIFY_WORKER_URL');
 
-  /// Asks the trusted sender to announce [postId] to every subscribed device.
+  String get _effectiveWorkerUrl =>
+      (_workerUrlOverride ?? _notifyWorkerUrl).trim();
+
+  /// Validates the optional Push Notification title/message pair.
+  ///
+  /// Both fields may be empty, or both fields may be filled. Completing only
+  /// one of the two is invalid.
+  static String? validateNotificationPair(String? title, String? message) {
+    final t = title?.trim() ?? '';
+    final m = message?.trim() ?? '';
+    if ((t.isEmpty && m.isEmpty) || (t.isNotEmpty && m.isNotEmpty)) {
+      return null;
+    }
+    return 'Please complete both Notification Title and Notification Message, or leave both empty.';
+  }
+
+  /// Whether a push notification should be dispatched for a post operation.
+  static bool shouldSendPushNotification({
+    required bool isPublished,
+    String? notificationTitle,
+    String? notificationMessage,
+    bool isEdit = false,
+    bool alreadyPublished = false,
+  }) {
+    if (isEdit || !isPublished || alreadyPublished) return false;
+    final title = notificationTitle?.trim() ?? '';
+    final message = notificationMessage?.trim() ?? '';
+    return title.isNotEmpty && message.isNotEmpty;
+  }
+
+  /// Asks the trusted sender to announce [postId] to every subscribed device
+  /// that has notifications enabled.
   ///
   /// Nothing here is trusted: the Worker re-verifies the caller's Firebase ID
   /// token, re-checks that they are an administrator, and independently re-reads
   /// the post to confirm it is published before sending. This call is
   /// best-effort — any failure leaves the post published and is only logged.
-  Future<void> _notifyTrustedSender(String postId) async {
-    if (_notifyWorkerUrl.isEmpty) {
-      print('Notice: push sender not configured (BORIIF_NOTIFY_WORKER_URL unset).');
-      return;
+  Future<bool> _notifyTrustedSender(
+    String postId, {
+    required String notificationTitle,
+    required String notificationMessage,
+  }) async {
+    final workerUrl = _effectiveWorkerUrl;
+    if (workerUrl.isEmpty) {
+      print(
+        'Push diagnostic [missing_worker_url]: BORIIF_NOTIFY_WORKER_URL is '
+        'empty at compile time. Rebuild/run with --dart-define=BORIIF_NOTIFY_WORKER_URL=...',
+      );
+      return false;
     }
 
+    if (_dispatchedPushPostIds.contains(postId)) {
+      return true;
+    }
+    if (_inFlightPushPostIds.contains(postId)) {
+      return true;
+    }
+    _inFlightPushPostIds.add(postId);
+
     try {
-      final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
+      final idToken = await _idTokenProvider();
       if (idToken == null || idToken.isEmpty) {
-        print('Notice: no administrator ID token available; skipping push.');
-        return;
+        print(
+          'Push diagnostic [missing_auth]: no Firebase ID token available for '
+          'post $postId; skipping push.',
+        );
+        return false;
       }
 
-      final response = await http.post(
-        Uri.parse(_notifyWorkerUrl),
-        headers: {
-          'Authorization': 'Bearer $idToken',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({'postId': postId}),
-      );
+      final uri = Uri.parse(workerUrl);
+      print('Push diagnostic [sending]: POST ${uri.host} for post $postId');
+
+      final response = await _httpClient
+          .post(
+            uri,
+            headers: {
+              'Authorization': 'Bearer $idToken',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'postId': postId,
+              'notificationTitle': notificationTitle.trim(),
+              'notificationMessage': notificationMessage.trim(),
+            }),
+          )
+          .timeout(_workerRequestTimeout);
 
       if (response.statusCode == 200) {
-        print('✓ Push announcement dispatched for post $postId.');
+        _dispatchedPushPostIds.add(postId);
+        print('Push diagnostic [ok]: Worker accepted push for post $postId.');
+        return true;
       } else {
-        print('Notice: push sender returned ${response.statusCode} for post $postId.');
+        String errorCode = 'unknown';
+        try {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map && decoded['error'] != null) {
+            errorCode = decoded['error'].toString();
+          }
+        } catch (_) {}
+        print(
+          'Push diagnostic [worker_http_error]: status=${response.statusCode} '
+          'error=$errorCode for post $postId.',
+        );
+        return false;
       }
     } catch (e) {
-      print('Notice: could not reach the push sender ($e). Post remains published.');
+      print(
+        'Push diagnostic [network_or_timeout]: $e for post $postId. '
+        'Post remains published.',
+      );
+      return false;
+    } finally {
+      _inFlightPushPostIds.remove(postId);
     }
   }
 
   /// Publish a post
-  Future<void> publishPost(String postId) async {
+  Future<void> publishPost(
+    String postId, {
+    String? notificationTitle,
+    String? notificationMessage,
+  }) async {
+    lastPushWarning = null;
     final idx = _localPosts.indexWhere((p) => p.id == postId);
+    final wasAlreadyPublished =
+        idx != -1 && _localPosts[idx].publishedAt != null;
     if (idx != -1) {
       final updated = _localPosts[idx].copyWith(
         isPublished: true,
-        publishedAt: DateTime.now(),
+        publishedAt: _localPosts[idx].publishedAt ?? DateTime.now(),
         updatedAt: DateTime.now(),
       );
       _localPosts[idx] = updated;
@@ -360,8 +479,24 @@ class AdminService {
           'publishedAt': Timestamp.now(),
           'updatedAt': Timestamp.now(),
         });
-        // Only announce once the post is really published server-side.
-        await _notifyTrustedSender(postId);
+        // Only announce once the post is really published server-side, and
+        // only when optional notification fields were provided for a first
+        // publication.
+        if (shouldSendPushNotification(
+          isPublished: true,
+          notificationTitle: notificationTitle,
+          notificationMessage: notificationMessage,
+          alreadyPublished: wasAlreadyPublished,
+        )) {
+          final sent = await _notifyTrustedSender(
+            postId,
+            notificationTitle: notificationTitle!.trim(),
+            notificationMessage: notificationMessage!.trim(),
+          );
+          if (!sent) {
+            lastPushWarning = pushFailureWarning;
+          }
+        }
       }
       print('✓ Post published: $postId');
     } catch (e) {
@@ -537,7 +672,13 @@ class AdminService {
         deleteSucceeded;
   }
 
-  /// Create a new post - saves immediately to disk cache AND Firestore
+  /// Create a new post - saves immediately to disk cache AND Firestore.
+  ///
+  /// [idempotencyKey] makes creation safe against duplicate submissions. When
+  /// supplied, the post is written to a document whose id IS the key, so a
+  /// repeated submission (fast double-tap, retried callback) overwrites the
+  /// SAME document instead of appending a duplicate post. When omitted the
+  /// legacy auto-id behaviour is preserved.
   Future<String> createPost({
     required String title,
     required String shortDescription,
@@ -549,14 +690,23 @@ class AdminService {
     String? playStoreUrl,
     String? externalUrl,
     bool isPublished = true,
+    String? idempotencyKey,
+    String? notificationTitle,
+    String? notificationMessage,
   }) async {
+    lastPushWarning = null;
     final now = DateTime.now();
     final postCode = (code != null && code.trim().isNotEmpty)
         ? code.trim().toUpperCase()
         : 'APP-${now.millisecondsSinceEpoch.toString().substring(8)}';
 
-    // Generate stable unique local ID immediately
-    final assignedId = 'post_${now.millisecondsSinceEpoch}';
+    final key = (idempotencyKey != null && idempotencyKey.trim().isNotEmpty)
+        ? idempotencyKey.trim()
+        : null;
+
+    // With a stable key the document id is fixed up-front; otherwise generate
+    // a unique local id and let Firestore assign the server id (legacy path).
+    final assignedId = key ?? 'post_${now.millisecondsSinceEpoch}';
 
     var post = Post(
       id: assignedId,
@@ -586,6 +736,31 @@ class AdminService {
     try {
       final firestore = _firestore;
       if (firestore != null) {
+        if (key != null) {
+          // Idempotent by construction: repeated submissions target the same
+          // document id, so a duplicate can never be created.
+          await firestore
+              .collection(_postsCollection)
+              .doc(assignedId)
+              .set(post.toFirestore());
+          print('✓ Post stored in Firestore: $assignedId');
+          if (shouldSendPushNotification(
+            isPublished: isPublished,
+            notificationTitle: notificationTitle,
+            notificationMessage: notificationMessage,
+          )) {
+            final sent = await _notifyTrustedSender(
+              assignedId,
+              notificationTitle: notificationTitle!.trim(),
+              notificationMessage: notificationMessage!.trim(),
+            );
+            if (!sent) {
+              lastPushWarning = pushFailureWarning;
+            }
+          }
+          return assignedId;
+        }
+
         final docRef = await firestore
             .collection(_postsCollection)
             .add(post.toFirestore());
@@ -599,6 +774,20 @@ class AdminService {
         await OfflineCacheService.upsertPost(post);
 
         print('✓ Post stored in Firestore: ${docRef.id}');
+        if (shouldSendPushNotification(
+          isPublished: isPublished,
+          notificationTitle: notificationTitle,
+          notificationMessage: notificationMessage,
+        )) {
+          final sent = await _notifyTrustedSender(
+            docRef.id,
+            notificationTitle: notificationTitle!.trim(),
+            notificationMessage: notificationMessage!.trim(),
+          );
+          if (!sent) {
+            lastPushWarning = pushFailureWarning;
+          }
+        }
         return docRef.id;
       }
     } catch (e) {
@@ -692,6 +881,84 @@ class AdminService {
     } catch (e) {
       print('Notice deleting post from Firestore: $e. Removed from local disk.');
     }
+  }
+
+  /// Delete only a post's image through the trusted backend.
+  ///
+  /// The Flutter app never holds Cloudinary credentials. This asks the Worker
+  /// (same trusted sender as [publishPost]) to destroy the Cloudinary asset and
+  /// then clear the post's image fields. The Worker performs the Cloudinary
+  /// deletion first and only clears the Firestore reference after it succeeds,
+  /// so a failure can never leave the post pointing at a missing asset. The
+  /// post itself and every other field are preserved.
+  ///
+  /// On success the local cache is updated to match (image fields cleared).
+  /// Throws a user-facing [Exception] when the deletion could not be performed,
+  /// so the caller can leave the post untouched and report the reason.
+  Future<void> deletePostImage(String postId) async {
+    if (_notifyWorkerUrl.isEmpty) {
+      throw Exception(
+        'Image deletion is unavailable: the backend URL is not configured.',
+      );
+    }
+
+    final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
+    if (idToken == null || idToken.isEmpty) {
+      throw Exception('You must be signed in as an administrator.');
+    }
+
+    final http.Response response;
+    try {
+      response = await http.post(
+        Uri.parse(_notifyWorkerUrl),
+        headers: {
+          'Authorization': 'Bearer $idToken',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({'action': 'deleteImage', 'postId': postId}),
+      );
+    } catch (e) {
+      throw Exception('Could not reach the image deletion service.');
+    }
+
+    if (response.statusCode != 200) {
+      throw Exception(_deleteImageErrorMessage(response));
+    }
+
+    // The backend has confirmed the Cloudinary asset is gone and cleared the
+    // Firestore fields; mirror that in the local cache so the UI and offline
+    // data stay consistent.
+    final idx = _localPosts.indexWhere((p) => p.id == postId);
+    if (idx != -1) {
+      final updated = _localPosts[idx].withoutImage();
+      _localPosts[idx] = updated;
+      await OfflineCacheService.upsertPost(updated);
+    }
+    print('✓ Post image deleted for $postId');
+  }
+
+  /// Turn a non-200 delete-image response into a clear, non-leaky message.
+  String _deleteImageErrorMessage(http.Response response) {
+    try {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      switch (decoded['error']) {
+        case 'no_image':
+          return 'This post has no image to delete.';
+        case 'not_found':
+          return 'The post no longer exists.';
+        case 'unsupported_image':
+          return 'The image is not a Cloudinary asset and cannot be deleted.';
+        case 'not_configured':
+          return 'Image deletion is not configured on the server.';
+        case 'forbidden':
+          return 'You are not authorized to delete this image.';
+        case 'cloudinary_delete_failed':
+          return 'The image could not be deleted from storage. Please try again.';
+      }
+    } catch (_) {
+      // Fall through to the generic message.
+    }
+    return 'Image deletion failed (${response.statusCode}).';
   }
 
   /// Create a new category - saves immediately to disk cache AND Firestore

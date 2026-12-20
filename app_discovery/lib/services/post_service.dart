@@ -5,9 +5,15 @@ import '../models/post_model.dart';
 import 'admin_service.dart';
 import 'offline_cache_service.dart';
 
-/// Service for handling Post data from Firestore with offline persistence
+/// Service for handling Post data from Firestore with temporary offline caching
 class PostService {
+  PostService({FirebaseFirestore? firestore})
+      : _firestoreOverride = firestore;
+
+  final FirebaseFirestore? _firestoreOverride;
+
   FirebaseFirestore? get _firestore {
+    if (_firestoreOverride != null) return _firestoreOverride;
     try {
       if (Firebase.apps.isNotEmpty) {
         return FirebaseFirestore.instance;
@@ -36,19 +42,34 @@ class PostService {
         return AdminService.localPosts.where((p) => p.isPublished).toList();
       }
 
+      // Request server-only data so Firestore's local persistence cache cannot
+      // return stale documents after the user clears the app cache while offline.
+      // If the device is offline, Source.server throws FirebaseException
+      // (unavailable / network-request-failed), which the outer catch handles
+      // by falling through to the disk cache (which was also just deleted, so
+      // the result is correctly empty until a real network round-trip succeeds).
+      const getOptions = GetOptions(source: Source.server);
+
       QuerySnapshot<Map<String, dynamic>> snapshot;
       try {
         snapshot = await firestore
             .collection(_postsCollection)
             .where('isPublished', isEqualTo: true)
             .limit(limit)
-            .get();
+            .get(getOptions);
       } catch (whereErr) {
-        // Fallback without where clause if index or rules issue
-        snapshot = await firestore
-            .collection(_postsCollection)
-            .limit(limit)
-            .get();
+        // Fallback without where clause if index or rules issue.
+        // Still request server-only so persistence cannot resurrect posts.
+        try {
+          snapshot = await firestore
+              .collection(_postsCollection)
+              .limit(limit)
+              .get(getOptions);
+        } catch (_) {
+          // Completely offline or rules block both queries: rethrow the
+          // original error so the outer catch falls back to the disk cache.
+          rethrow;
+        }
       }
 
       final remotePosts = snapshot.docs
@@ -63,18 +84,10 @@ class PostService {
         }
       }
 
-      // Also check cached disk posts
-      final cached = await OfflineCacheService.getCachedPosts();
-      for (final c in cached) {
-        if (c.isPublished && !combined.any((p) => p.id == c.id)) {
-          combined.add(c);
-        }
-      }
-
       // Sort newest first
       combined.sort((a, b) => (b.publishedAt ?? b.createdAt).compareTo(a.publishedAt ?? a.createdAt));
 
-      // Cache locally on device disk for offline use
+      // Cache temporarily on device disk for offline use
       await OfflineCacheService.savePosts(combined);
 
       return combined;
@@ -91,37 +104,56 @@ class PostService {
     }
   }
 
+  /// Returns the published posts currently available on the device (offline
+  /// cache merged with local admin posts), newest first — without any network
+  /// request. Used to paint the feed instantly before the live sync completes.
+  Future<List<Post>> _cachedPublishedPosts() async {
+    await AdminService.hydrateFromDisk();
+
+    final combined = <Post>[];
+    final cached = await OfflineCacheService.getCachedPosts();
+    for (final c in cached) {
+      if (c.isPublished) combined.add(c);
+    }
+    for (final local in AdminService.localPosts) {
+      if (local.isPublished && !combined.any((p) => p.id == local.id)) {
+        combined.add(local);
+      }
+    }
+    combined.sort((a, b) =>
+        (b.publishedAt ?? b.createdAt).compareTo(a.publishedAt ?? a.createdAt));
+    return combined;
+  }
+
   /// Listen to published posts in real time.
   ///
-  /// Tries the `isPublished`-filtered query first. If that fails (missing
-  /// index, security rules, etc.), falls back to fetching all documents and
-  /// filtering in Dart — the same strategy used by [fetchPublishedPosts].
+  /// Emits the locally cached posts first (so the feed renders instantly and
+  /// offline) and then the live Firestore snapshot. Tries the
+  /// `isPublished`-filtered query first. If that fails (missing index, security
+  /// rules, etc.), falls back to fetching all documents and filtering in Dart —
+  /// the same strategy used by [fetchPublishedPosts].
   Stream<List<Post>> streamPublishedPosts({int limit = 50}) {
     AdminService.hydrateFromDisk();
 
     final firestore = _firestore;
     if (firestore == null) {
-      return Stream.fromFuture(OfflineCacheService.getCachedPosts()).map((cached) {
-        final list = cached.where((p) => p.isPublished).toList();
-        if (list.isNotEmpty) return list;
-        return AdminService.localPosts.where((p) => p.isPublished).toList();
-      });
+      return Stream.fromFuture(_cachedPublishedPosts());
     }
 
     final controller = StreamController<List<Post>>();
     StreamSubscription? subscription;
+
+    // Instant first paint from the on-device cache, before the network
+    // snapshot arrives. The live snapshot below overwrites it when ready.
+    _cachedPublishedPosts().then((cached) {
+      if (cached.isNotEmpty && !controller.isClosed) controller.add(cached);
+    });
 
     Future<void> emit(List<Post> remotePosts) async {
       final combined = <Post>[...remotePosts];
       for (final local in AdminService.localPosts) {
         if (local.isPublished && !combined.any((p) => p.id == local.id)) {
           combined.add(local);
-        }
-      }
-      final cached = await OfflineCacheService.getCachedPosts();
-      for (final c in cached) {
-        if (c.isPublished && !combined.any((p) => p.id == c.id)) {
-          combined.add(c);
         }
       }
       combined.sort((a, b) =>

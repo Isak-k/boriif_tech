@@ -49,12 +49,25 @@ class CachedAppImage extends StatelessWidget {
         content = _buildPlaceholder(context);
       }
     } else {
-      // Remote URL (Cloudinary or Firebase) with local device caching
+      // Bound the decoded bitmap to the space this widget actually occupies,
+      // falling back to the screen width for full-width images.
+      final media = MediaQuery.maybeOf(context);
+      final dpr = media?.devicePixelRatio ?? 1.0;
+      final logicalWidth = (width != null && width!.isFinite && width! > 0)
+          ? width
+          : media?.size.width;
+      final memCacheWidth =
+          (logicalWidth != null && logicalWidth.isFinite && logicalWidth > 0)
+              ? (logicalWidth * dpr).round()
+              : null;
+
+      // Remote URL (Cloudinary or Firebase) with local device caching.
       content = CachedNetworkImage(
-        imageUrl: url,
+        imageUrl: _optimizedCloudinaryUrl(url, logicalWidth, dpr),
         width: width,
         height: height,
         fit: fit,
+        memCacheWidth: memCacheWidth,
         placeholder: (context, url) => Container(
           width: width,
           height: height,
@@ -82,6 +95,38 @@ class CachedAppImage extends StatelessWidget {
     }
 
     return content;
+  }
+
+  /// Returns a smaller, auto-optimised Cloudinary variant of [url] when the URL
+  /// points at a Cloudinary `/image/upload/` resource, sized for roughly
+  /// [logicalWidth] logical pixels.
+  ///
+  /// URLs that are not Cloudinary, or that already carry a transformation, are
+  /// returned unchanged — so external, Firebase and Base64 image URLs are never
+  /// altered and full-resolution fallbacks always still work.
+  static String _optimizedCloudinaryUrl(
+    String url,
+    double? logicalWidth,
+    double devicePixelRatio,
+  ) {
+    if (logicalWidth == null || !logicalWidth.isFinite || logicalWidth <= 0) {
+      return url;
+    }
+    if (!url.contains('res.cloudinary.com')) return url;
+
+    const marker = '/image/upload/';
+    final idx = url.indexOf(marker);
+    if (idx == -1) return url;
+
+    final head = url.substring(0, idx + marker.length);
+    final tail = url.substring(idx + marker.length);
+    // Already transformed (e.g. "w_800,h_600" or "c_auto,g_auto" or "q_auto").
+    if (RegExp(r'(^|,)(w_|h_|c_|g_|q_|f_|ar_|dpr_|e_)').hasMatch(tail.split('/').first)) {
+      return url;
+    }
+
+    final width = (logicalWidth * devicePixelRatio).round().clamp(64, 1600);
+    return '$head${'w_$width,c_limit,q_auto,f_auto'}/$tail';
   }
 
   Widget _buildPlaceholder(BuildContext context) {

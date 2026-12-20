@@ -15,7 +15,15 @@ import '../services/notification_repository.dart';
 /// server-side logic. The provider only reads records and writes this install's
 /// own read markers.
 class NotificationProvider extends ChangeNotifier {
-  final NotificationRepository _repository = NotificationRepository();
+  NotificationProvider() : _repository = NotificationRepository();
+
+  /// Testing constructor — accepts an injected [NotificationRepository] so
+  /// tests can run without Firebase.
+  @visibleForTesting
+  NotificationProvider.forTesting(NotificationRepository repository)
+      : _repository = repository;
+
+  final NotificationRepository _repository;
 
   final List<NotificationRecord> _notifications = <NotificationRecord>[];
   final Set<String> _readPostIds = <String>{};
@@ -69,16 +77,25 @@ class NotificationProvider extends ChangeNotifier {
 
     try {
       final page = await _repository.fetchPage();
-      _notifications
-        ..clear()
-        ..addAll(page.records);
-      _cursor = page.lastDocument;
-      _hasMore = page.hasMore;
+      final freshReadIds = await _repository.readIdsFor(
+        page.records.map((record) => record.postId),
+      );
       _readPostIds
         ..clear()
-        ..addAll(await _repository.readIdsFor(
-          page.records.map((record) => record.postId),
-        ));
+        ..addAll(freshReadIds);
+
+      // Hide notifications the user has already read — including those marked
+      // by "Mark All Read" in a previous session. Records read by tapping
+      // (individual markRead) are also hidden after a refresh, keeping the
+      // list clean across restarts.
+      _notifications
+        ..clear()
+        ..addAll(
+          page.records.where((r) => !_readPostIds.contains(r.postId)),
+        );
+      _cursor = page.lastDocument;
+      _hasMore = page.hasMore;
+
       // Fallback pages are derived from the posts feed, so the server-side
       // notification count would read zero. Count unread from this page instead.
       _unreadCount =
@@ -100,12 +117,17 @@ class NotificationProvider extends ChangeNotifier {
 
     try {
       final page = await _repository.fetchPage(startAfter: _cursor);
-      _notifications.addAll(page.records);
+      final freshReadIds = await _repository.readIdsFor(
+        page.records.map((record) => record.postId),
+      );
+      _readPostIds.addAll(freshReadIds);
+
+      // Filter out already-read records to keep the list clean.
+      _notifications.addAll(
+        page.records.where((r) => !freshReadIds.contains(r.postId)),
+      );
       _cursor = page.lastDocument ?? _cursor;
       _hasMore = page.hasMore;
-      _readPostIds.addAll(await _repository.readIdsFor(
-        page.records.map((record) => record.postId),
-      ));
     } catch (error) {
       // Older pages are non-critical: keep what is already loaded and let the
       // next scroll attempt retry.
@@ -136,16 +158,27 @@ class NotificationProvider extends ChangeNotifier {
   Future<void> markAllRead() async {
     if (_notifications.isEmpty && _unreadCount == 0) return;
 
+    // Capture the current list before clearing so we can restore on failure.
+    final previousNotifications = List<NotificationRecord>.from(_notifications);
     final previousReadIds = Set<String>.from(_readPostIds);
     final previousUnread = _unreadCount;
+    // The IDs we are about to mark — includes fallback (post-derived) records
+    // that live outside the `notifications` Firestore collection.
+    final idsToMark = _notifications.map((r) => r.postId).toList(growable: false);
 
-    _readPostIds.addAll(_notifications.map((record) => record.postId));
+    // Optimistic UI update: clear the visible list immediately.
+    _readPostIds.addAll(idsToMark);
+    _notifications.clear();
     _unreadCount = 0;
     _notify();
 
     try {
-      await _repository.markAllRead();
+      await _repository.markAllRead(currentPageIds: idsToMark);
     } catch (error) {
+      // Write failed — roll back the optimistic update so the UI is truthful.
+      _notifications
+        ..clear()
+        ..addAll(previousNotifications);
       _readPostIds
         ..clear()
         ..addAll(previousReadIds);

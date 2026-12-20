@@ -107,32 +107,6 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  /// Create a new user account.
-  ///
-  /// Creating an account never grants administrator privileges; authority is
-  /// resolved solely from the authoritative, rules-aligned check.
-  Future<bool> createUser(String email, String password) async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
-
-    try {
-      final user = await _authService.createUser(email, password);
-      _currentUser = user;
-      if (user != null) {
-        await _loadUserData(user.uid);
-      }
-      _isLoading = false;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _errorMessage = e.toString();
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
-  }
-
   /// Send a password-reset email for an administrator account.
   ///
   /// This is the self-service recovery path: it lets an administrator who has

@@ -46,12 +46,16 @@ extension AnalyticsRangeExt on AnalyticsRange {
 
 /// Provider for admin-only operations
 class AdminProvider extends ChangeNotifier {
-  final AdminService _adminService = AdminService();
+  AdminProvider({AdminService? adminService})
+      : _adminService = adminService ?? AdminService();
+
+  final AdminService _adminService;
   final AuthService _authService = AuthService();
   final StorageService _storageService = StorageService();
 
   bool _isLoading = false;
   String? _errorMessage;
+  String? _pushWarning;
   bool _hasAdminAccess = false;
   double _uploadProgress = 0;
   Map<String, dynamic> _dashboardStats = {
@@ -69,7 +73,13 @@ class AdminProvider extends ChangeNotifier {
   // Getters
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+  String? get pushWarning => _pushWarning;
   bool get hasAdminAccess => _hasAdminAccess;
+
+  @visibleForTesting
+  void setHasAdminAccessForTesting(bool value) {
+    _hasAdminAccess = value;
+  }
   double get uploadProgress => _uploadProgress;
   Map<String, dynamic> get dashboardStats => _dashboardStats;
   List<Post> get allPosts => _allPosts;
@@ -167,7 +177,15 @@ class AdminProvider extends ChangeNotifier {
     }
   }
 
-  /// Create a new post
+  /// Deduplicates concurrent post submissions keyed by their idempotency key.
+  final InFlightGuard _submitGuard = InFlightGuard();
+
+  /// Create a new post.
+  ///
+  /// [idempotencyKey] is a stable key for one "Save & Publish" action. A fast
+  /// double-tap (or a retried callback) can reach here more than once before the
+  /// UI disables; passing the same key collapses those duplicate submissions
+  /// into a single create so no duplicate post is ever written.
   Future<String?> createPost({
     required String title,
     required String shortDescription,
@@ -179,6 +197,9 @@ class AdminProvider extends ChangeNotifier {
     String? playStoreUrl,
     String? externalUrl,
     bool isPublished = false,
+    String? idempotencyKey,
+    String? notificationTitle,
+    String? notificationMessage,
   }) async {
     if (!_hasAdminAccess) {
       _errorMessage = 'You do not have admin access';
@@ -186,8 +207,62 @@ class AdminProvider extends ChangeNotifier {
       return null;
     }
 
+    final key = (idempotencyKey != null && idempotencyKey.trim().isNotEmpty)
+        ? idempotencyKey.trim()
+        : null;
+
+    if (key != null) {
+      return _submitGuard.runValue<String?>(key, () => _createPostInternal(
+            title: title,
+            shortDescription: shortDescription,
+            description: description,
+            postType: postType,
+            categoryId: categoryId,
+            code: code,
+            imageUrl: imageUrl,
+            playStoreUrl: playStoreUrl,
+            externalUrl: externalUrl,
+            isPublished: isPublished,
+            idempotencyKey: key,
+            notificationTitle: notificationTitle,
+            notificationMessage: notificationMessage,
+          ));
+    }
+
+    return _createPostInternal(
+      title: title,
+      shortDescription: shortDescription,
+      description: description,
+      postType: postType,
+      categoryId: categoryId,
+      code: code,
+      imageUrl: imageUrl,
+      playStoreUrl: playStoreUrl,
+      externalUrl: externalUrl,
+      isPublished: isPublished,
+      notificationTitle: notificationTitle,
+      notificationMessage: notificationMessage,
+    );
+  }
+
+  Future<String?> _createPostInternal({
+    required String title,
+    required String shortDescription,
+    required String description,
+    required String postType,
+    required String categoryId,
+    String? code,
+    String? imageUrl,
+    String? playStoreUrl,
+    String? externalUrl,
+    bool isPublished = false,
+    String? idempotencyKey,
+    String? notificationTitle,
+    String? notificationMessage,
+  }) async {
     _isLoading = true;
     _errorMessage = null;
+    _pushWarning = null;
     notifyListeners();
 
     try {
@@ -202,8 +277,12 @@ class AdminProvider extends ChangeNotifier {
         playStoreUrl: playStoreUrl,
         externalUrl: externalUrl,
         isPublished: isPublished,
+        idempotencyKey: idempotencyKey,
+        notificationTitle: notificationTitle,
+        notificationMessage: notificationMessage,
       );
 
+      _pushWarning = _adminService.lastPushWarning;
       _isLoading = false;
       await fetchAllPosts();
       notifyListeners();
@@ -293,8 +372,13 @@ class AdminProvider extends ChangeNotifier {
     }
   }
 
-  /// Publish a post
-  Future<bool> publishPost(String postId) async {
+  /// Delete only a post's image (never the post) through the trusted backend.
+  ///
+  /// Kept deliberately separate from [deletePost]: this removes the Cloudinary
+  /// asset and clears the post's image fields while preserving the post and all
+  /// of its other content. Returns true only when the backend confirmed the
+  /// deletion.
+  Future<bool> deletePostImage(String postId) async {
     if (!_hasAdminAccess) {
       _errorMessage = 'You do not have admin access';
       notifyListeners();
@@ -306,7 +390,43 @@ class AdminProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _adminService.publishPost(postId);
+      await _adminService.deletePostImage(postId);
+      _isLoading = false;
+      await fetchAllPosts();
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Publish a post
+  Future<bool> publishPost(
+    String postId, {
+    String? notificationTitle,
+    String? notificationMessage,
+  }) async {
+    if (!_hasAdminAccess) {
+      _errorMessage = 'You do not have admin access';
+      notifyListeners();
+      return false;
+    }
+
+    _isLoading = true;
+    _errorMessage = null;
+    _pushWarning = null;
+    notifyListeners();
+
+    try {
+      await _adminService.publishPost(
+        postId,
+        notificationTitle: notificationTitle,
+        notificationMessage: notificationMessage,
+      );
+      _pushWarning = _adminService.lastPushWarning;
       _isLoading = false;
       await fetchAllPosts();
       notifyListeners();

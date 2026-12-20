@@ -1,4 +1,4 @@
-package com.example.app_discovery
+package com.boriiftech.app
 
 import android.content.Context
 import android.view.LayoutInflater

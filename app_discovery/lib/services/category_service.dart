@@ -174,18 +174,34 @@ class CategoryService {
 
   /// Get post count for a category (supports 'all' for all categories)
   Future<int> getPostCountForCategory(String categoryId) async {
+    final counts = await getPostCountsForCategories([categoryId]);
+    return counts[categoryId] ?? 0;
+  }
+
+  /// Get post counts for several categories in a single pass.
+  ///
+  /// Hydrates the local cache once and reads the cached post list once, then
+  /// computes every requested count in memory. This replaces the previous
+  /// per-category calls that re-read and re-decoded the whole post cache for
+  /// every category (an N+1 pattern).
+  Future<Map<String, int>> getPostCountsForCategories(
+    List<String> categoryIds,
+  ) async {
     await AdminService.hydrateFromDisk();
     final cached = await OfflineCacheService.getCachedPosts();
     final activePosts = cached.isNotEmpty ? cached : AdminService.localPosts;
+    final published = activePosts.where((p) => p.isPublished).toList();
 
-    if (categoryId == 'all' || categoryId.isEmpty) {
-      return activePosts.where((p) => p.isPublished).length;
+    final counts = <String, int>{};
+    for (final id in categoryIds) {
+      if (id == 'all' || id.isEmpty) {
+        counts[id] = published.length;
+        continue;
+      }
+      final query = id.toLowerCase();
+      counts[id] =
+          published.where((p) => p.categoryId.toLowerCase() == query).length;
     }
-
-    final query = categoryId.toLowerCase();
-    return activePosts.where((p) {
-      if (!p.isPublished) return false;
-      return p.categoryId.toLowerCase() == query;
-    }).length;
+    return counts;
   }
 }

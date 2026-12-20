@@ -3,7 +3,6 @@ import '../../features/home/screens/main_screen.dart';
 import '../../features/categories/screens/category_posts_screen.dart';
 import '../../features/post_details/screens/post_details_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
-import '../../features/profile/screens/privacy_policy_screen.dart';
 import '../../features/notifications/screens/notification_center_screen.dart';
 import '../../features/admin/screens/admin_login_screen.dart';
 import '../../features/admin/screens/admin_dashboard_screen.dart';
@@ -23,7 +22,6 @@ class AppRouter {
   static const String notificationCenter = '/notifications';
   static const String categoryPosts = '/category-posts';
   static const String postDetails = '/post-details';
-  static const String privacyPolicy = '/privacy-policy';
   static const String adminLogin = '/admin-login';
   static const String adminDashboard = '/admin-dashboard';
 
@@ -63,10 +61,6 @@ class AppRouter {
             postId: postId,
             initialPost: initialPost,
           ),
-        );
-      case privacyPolicy:
-        return MaterialPageRoute(
-          builder: (_) => const PrivacyPolicyScreen(),
         );
       case adminLogin:
         return MaterialPageRoute(builder: (_) => const AdminLoginScreen());

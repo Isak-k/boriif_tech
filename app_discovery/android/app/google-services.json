@@ -1,21 +1,22 @@
 {
   "project_info": {
     "project_number": "224058604407",
+    "firebase_url": "https://borif-tech-default-rtdb.firebaseio.com",
     "project_id": "borif-tech",
     "storage_bucket": "borif-tech.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:224058604407:android:8110dd505f2da044267f72",
+        "mobilesdk_app_id": "1:224058604407:android:f4232659e70fa4f9267f72",
         "android_client_info": {
-          "package_name": "com.example.app_discovery"
+          "package_name": "com.boriiftech.app"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDAULHqzCQMZ3ESWFO0N1YTaFw1SNgQ6YM"
+          "current_key": "AIzaSyBSuz-ALv6FXYD72lXVXql04Ea7hwo_z5s"
         }
       ],
       "services": {

@@ -138,32 +138,6 @@ class StorageService {
     }
   }
 
-  /// Delete image from storage
-  Future<void> deleteImage(String imageUrl) async {
-    try {
-      if (useCloudinary) {
-        // Extract public_id from Cloudinary URL
-        // Format: https://res.cloudinary.com/[cloud]/image/upload/[public_id]
-        final uri = Uri.parse(imageUrl);
-        final pathSegments = uri.pathSegments;
-        final uploadIndex = pathSegments.indexOf('upload');
-        if (uploadIndex != -1 && uploadIndex + 1 < pathSegments.length) {
-          final publicId = pathSegments.skip(uploadIndex + 1).join('/');
-          await _cloudinary.deleteImage(publicId);
-        }
-      } else {
-        final storage = _storage;
-        if (storage != null) {
-          final ref = storage.refFromURL(imageUrl);
-          await ref.delete();
-          print('✓ Image deleted: ${ref.fullPath}');
-        }
-      }
-    } catch (e) {
-      print('Notice deleting image: $e');
-    }
-  }
-
   /// Get download URL for existing image
   Future<String> getDownloadUrl(String storagePath) async {
     try {

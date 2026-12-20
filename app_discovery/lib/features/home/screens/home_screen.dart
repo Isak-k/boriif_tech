@@ -37,15 +37,9 @@ class _HomeScreenState extends State<HomeScreen> {
   String _searchQuery = '';
   String _selectedCategoryId = 'all';
 
-  NotificationProvider? _notificationProvider;
-  int _lastUnreadCount = 0;
-
   @override
   void initState() {
     super.initState();
-    _notificationProvider = context.read<NotificationProvider>();
-    _lastUnreadCount = _notificationProvider!.unreadCount;
-    _notificationProvider!.addListener(_onNotificationsChanged);
 
     // Initialize and fetch posts & categories when screen loads.
     // Start the real-time post stream FIRST so the sync begins immediately,
@@ -62,49 +56,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _notificationProvider?.removeListener(_onNotificationsChanged);
     _searchController.dispose();
     super.dispose();
-  }
-
-  /// Surfaces an in-app alert whenever a newly published post arrives.
-  void _onNotificationsChanged() {
-    final provider = _notificationProvider;
-    if (provider == null || !mounted) return;
-
-    final count = provider.unreadCount;
-    if (count > _lastUnreadCount && provider.notifications.isNotEmpty) {
-      final latest = provider.notifications.first;
-      final colors = BoriifColors.of(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: colors.surfaceElevated,
-          behavior: SnackBarBehavior.floating,
-          content: Row(
-            children: [
-              const Icon(Icons.notifications_active, color: AppColors.cyan, size: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'New post: ${latest.displayTitle}',
-                  style: TextStyle(color: colors.textPrimary),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          action: SnackBarAction(
-            label: 'View',
-            textColor: AppColors.cyan,
-            onPressed: () {
-              if (mounted) _openNotificationCenter(context);
-            },
-          ),
-        ),
-      );
-    }
-    _lastUnreadCount = count;
   }
 
   /// Opens the full-screen Notification Center.

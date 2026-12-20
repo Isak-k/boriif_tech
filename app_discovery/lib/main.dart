@@ -6,6 +6,7 @@ import 'services/firebase_service.dart';
 import 'services/cloudinary_service.dart';
 import 'services/admin_service.dart';
 import 'services/push_notification_service.dart';
+import 'services/admin_gesture_service.dart';
 import 'providers/auth_provider.dart';
 import 'providers/post_provider.dart';
 import 'providers/category_provider.dart';
@@ -54,24 +55,40 @@ void main() async {
     );
   };
 
+  // Firebase/Firestore must be ready before any provider reads it (auth session
+  // restoration, real-time streams, admin authorization).
   await FirebaseService.initialize();
-  await CloudinaryService.loadConfig();
-  await AdminConstants.loadPersistedAdmins();
-  await AdminService.hydrateFromDisk();
 
-  // Initialize the Google Mobile Ads SDK once before the first frame. Failures
-  // are swallowed inside AdManager so ads never block app startup.
-  await AdManager.instance.initialize();
-
-  // Initialize settings provider before building widget tree
+  // The remaining startup work is independent of one another, so run it
+  // concurrently: total startup time becomes the slowest single task instead of
+  // the sum of all of them. None of these weaken auth or admin authorization.
   final settingsProvider = SettingsProvider();
-  await settingsProvider.init();
+  await Future.wait<void>([
+    CloudinaryService.loadConfig(),
+    AdminConstants.loadPersistedAdmins(),
+    AdminService.hydrateFromDisk(),
+    settingsProvider.init(),
+  ]);
 
-  // Wire FCM (permission, token registration, notification taps). Fire-and-forget
-  // so push setup never blocks app startup; failures are logged internally.
-  PushNotificationService.instance.initialize();
-
+  // Paint the first frame immediately. Ads, push notifications and the hidden
+  // admin gesture are non-critical: they are started after the first frame so
+  // they can never delay the UI. Each is idempotent and swallows its own errors.
   runApp(MyApp(settingsProvider: settingsProvider));
+
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    // Google Mobile Ads SDK. Widgets that show ads await this same future, so
+    // starting it off the critical path is safe.
+    AdManager.instance.initialize();
+
+    // Wire FCM (permission, token registration, notification taps).
+    PushNotificationService.instance.initialize(
+      notificationsEnabled: settingsProvider.pushNotificationsEnabled,
+    );
+
+    // Wire the hidden administrator gesture (hardware volume keys). Opens the
+    // existing Admin Login screen only; it grants no privileges.
+    AdminGestureService.instance.initialize();
+  });
 }
 
 class MyApp extends StatelessWidget {
@@ -100,6 +117,7 @@ class MyApp extends StatelessWidget {
             themeMode: settings.themeMode,
             home: const MainScreen(),
             onGenerateRoute: AppRouter.generateRoute,
+            navigatorObservers: [AdminGestureRouteObserver()],
             debugShowCheckedModeBanner: false,
             builder: (context, child) {
               return AppBackground(

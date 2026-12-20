@@ -184,4 +184,32 @@ class Post {
       isFavorite: isFavorite ?? this.isFavorite,
     );
   }
+
+  /// A copy with the image fields cleared.
+  ///
+  /// [copyWith] cannot null a field (its arguments fall back to the current
+  /// value), so deleting an image needs this explicit variant. Every other
+  /// field is preserved unchanged.
+  Post withoutImage() {
+    return Post(
+      id: id,
+      code: code,
+      title: title,
+      shortDescription: shortDescription,
+      description: description,
+      imageUrl: null,
+      imagePath: null,
+      postType: postType,
+      categoryId: categoryId,
+      playStoreUrl: playStoreUrl,
+      externalUrl: externalUrl,
+      isPublished: isPublished,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      publishedAt: publishedAt,
+      viewsCount: viewsCount,
+      likesCount: likesCount,
+      isFavorite: isFavorite,
+    );
+  }
 }
