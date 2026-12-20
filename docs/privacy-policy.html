@@ -1,12 +1,12 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#071521" />
-  <title>Privacy Policy â€” Boriif Tech</title>
-  <meta name="description" content="Privacy Policy for the Boriif Tech application, developed by Isak Kadi. Effective December 19, 2026." />
+  <title>Privacy Policy — Boriif Tech</title>
+  <meta name="description" content="Privacy Policy for the Boriif Tech application, developed by Isak Kadi. Effective December 20, 2026." />
   <style>
     :root {
       --bg: #071521;
@@ -115,7 +115,7 @@
     ul { margin: 8px 0; padding-left: 0; list-style: none; }
     li { position: relative; padding-left: 18px; margin-bottom: 8px; }
     li::before {
-      content: "â€¢";
+      content: "•";
       position: absolute;
       left: 0;
       color: var(--cyan);
@@ -133,8 +133,8 @@
 <body>
   <main class="wrap">
     <div class="topbar">
-      <span class="badge">Boriif Tech â€¢ Legal &amp; Privacy</span>
-      <span class="effective">Effective: December 19, 2026 Â· Last updated: December 19, 2026</span>
+      <span class="badge">Boriif Tech • Legal &amp; Privacy</span>
+      <span class="effective">Effective: December 20, 2026 · Last updated: December 20, 2026</span>
     </div>
 
     <h1>Privacy Policy for Boriif Tech</h1>
@@ -163,7 +163,7 @@
         This Privacy Policy applies to the Boriif Tech mobile application (the
         "App") developed by Isak Kadi. It describes how the App handles
         information and the role of the third-party services the App relies on.
-        This policy is effective as of December 19, 2026.
+        This policy is effective as of December 20, 2026.
       </p>
       <p>
         General users can explore the App's content freely. Creating an account is
@@ -200,6 +200,11 @@
           and are not used to identify you.
         </li>
         <li>
+          Locally cached content: published posts and their images can be cached
+          on your device so content also opens offline. You can remove this cached
+          content at any time through the App's "Clear Cached Data" setting.
+        </li>
+        <li>
           Content engagement: when you open a post, the App increases an aggregate
           view counter (and a like counter when you react) stored in our cloud
           database. These counters are not linked to your identity.
@@ -227,14 +232,32 @@
         </li>
       </ul>
       <p>
-        Data retention: local preferences remain on your device until you clear
-        them. Aggregate view and like counters remain associated with the
-        published content itself. Administrator records are kept while the
-        account is active and are removed when the account is deleted. The
-        anonymous installation identifier's notification data (registration
-        tokens and read markers) is kept only as long as it is useful for
-        delivering and pacing notifications, and is removed together with an
-        administrator account when that account is deleted.
+        Android permissions and device features: the App requests only the
+        permissions it needs to function:
+      </p>
+      <ul>
+        <li>Internet access and network state — to load published content, images, advertisements, and notifications.</li>
+        <li>Advertising identifier access — used by the Google Mobile Ads SDK to serve and measure advertisements.</li>
+        <li>Notifications permission (on supported Android versions) — to display announcements about newly published content, which you can decline or turn off.</li>
+      </ul>
+      <p>
+        The App does not request permissions for the camera, microphone,
+        contacts, location, or phone state, and it does not access your photo
+        library on its own: choosing an image for a post is an administrator-only
+        action performed through the device's system file picker. The App also
+        observes hardware volume-key presses solely to reveal a hidden
+        administrator sign-in entry; this observation does not collect any
+        information and normal volume-key behaviour is left unchanged.
+      </p>
+      <p>
+        Data retention: local preferences and cached content remain on your
+        device until you clear them. Aggregate view and like counters remain
+        associated with the published content itself. Administrator records are
+        kept while the account is active and are removed when the account is
+        deleted. The anonymous installation identifier's notification data
+        (registration tokens and read markers) is kept only as long as it is
+        useful for delivering and pacing notifications, and is removed together
+        with an administrator account when that account is deleted.
       </p>
     </section>
 
@@ -247,9 +270,12 @@
       </p>
       <ul>
         <li>
-          Firebase Authentication and Firestore (Google): used to authenticate
-          administrators and to store the App's content and engagement counters in
-          a cloud database.
+          Firebase Authentication and Cloud Firestore (Google): Firebase
+          Authentication issues the anonymous, device-scoped identifier used for
+          notification state and authenticates administrator email/password
+          accounts. Cloud Firestore stores the App's published posts, shared
+          categories, aggregate engagement counters, per-installation notification
+          read markers, push registration tokens, and administrator records.
         </li>
         <li>
           Firebase Cloud Messaging (Google): used to deliver push notifications
@@ -264,12 +290,21 @@
         </li>
         <li>
           Cloudinary: used to host and deliver post images efficiently through its
-          image CDN.
+          image CDN. Images are uploaded only by administrators when attaching
+          artwork to a post.
+        </li>
+        <li>
+          Cloudflare: hosts the trusted backend that performs authenticated
+          administrator operations on our behalf — sending publication
+          announcements, carrying out authorized post-image deletion, and
+          processing administrator account-deletion requests. Communication with
+          this backend takes place over secure HTTPS connections.
         </li>
       </ul>
       <p>
-        We encourage you to review the privacy policies of these providers to
-        understand how they handle data.
+        We do not embed additional analytics, crash-reporting, or tracking SDKs
+        in the App. We encourage you to review the privacy policies of the
+        providers above to understand how they handle data.
       </p>
     </section>
 
@@ -284,9 +319,10 @@
       </p>
       <p>
         Boriif Tech does not control, and does not receive, the personal information
-        that AdMob or its partners may process for advertising. You can reset or
-        limit your advertising identifier at any time through your device's
-        settings.
+        that AdMob or its partners may process for advertising. Google states that
+        user data collected by the Mobile Ads SDK is encrypted in transit using
+        TLS. You can reset or limit your advertising identifier at any time
+        through your device's settings.
       </p>
     </section>
 
@@ -386,9 +422,10 @@
       <div class="section-head"><span class="num">9</span><h2>Data Security</h2></div>
       <p>
         We take reasonable measures to protect the information the App handles.
-        Data sent to our cloud providers (such as Firebase and Cloudinary) is
-        transmitted over secure HTTPS connections, and content management access is
-        restricted to authenticated administrators.
+        Data sent to our cloud providers (such as Firebase, Cloudinary, and our
+        Cloudflare-hosted backend) is transmitted over secure HTTPS connections,
+        and content management access is restricted to authenticated
+        administrators.
       </p>
       <p>
         Please note that no method of transmission or storage is completely secure.
@@ -444,7 +481,7 @@
       <p>We appreciate your trust in Boriif Tech.</p>
     </section>
 
-    <footer>Â© 2026 Boriif Tech. All rights reserved.</footer>
+    <footer>© 2026 Boriif Tech. All rights reserved.</footer>
   </main>
 </body>
 </html>
